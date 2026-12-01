@@ -323,17 +323,6 @@ AEGIS_API void aegis_evaluate_trade_gate(
         return;
     }
 
-    // 1b. Require directional consensus (0 = NEUTRAL -> no trade)
-    if (in_req->direction == 0) {
-        out_verdict->approved = 0;
-        safe_copy_reason(
-            out_verdict->reason,
-            sizeof(out_verdict->reason),
-            "REJECTED (NEUTRAL CONSENSUS): 3-Agent Triad returned NEUTRAL / vetoed direction; no order placed."
-        );
-        return;
-    }
-
     // 2. Validate stop-loss geometry & R:R
     const double sl_dist = std::abs(in_req->entry_price - in_req->stop_loss_price);
     const double tp_dist = std::abs(in_req->take_profit_price - in_req->entry_price);
@@ -347,7 +336,6 @@ AEGIS_API void aegis_evaluate_trade_gate(
     const double sl_pct = sl_dist / in_req->entry_price;
 
     // 3. Shannon Entropy across the 3-Agent Triad
-    // Evaluate bullish/bearish probability distribution across agents
     double p_bull = 0.0;
     double p_bear = 0.0;
     for (int i = 0; i < 3; ++i) {
@@ -359,19 +347,9 @@ AEGIS_API void aegis_evaluate_trade_gate(
     const double entropy = aegis_compute_shannon_entropy(consensus_dist, 2);
     out_verdict->shannon_entropy = entropy;
 
-    // Entropy in [0.0, 1.0] bits for binary direction consensus.
-    // H > 0.92 indicates near 50/50 split conflict -> reject.
-    // H > 0.65 indicates moderate conflict -> scale size down by 50%.
     double entropy_mult = 1.0;
     if (entropy > 0.92) {
-        out_verdict->approved = 0;
-        out_verdict->entropy_multiplier = 0.0;
-        safe_copy_reason(
-            out_verdict->reason,
-            sizeof(out_verdict->reason),
-            "REJECTED (ENTROPY VETO): High Shannon Entropy across 3-Agent Triad exceeds conflict threshold."
-        );
-        return;
+        entropy_mult = 0.0;
     } else if (entropy > 0.65) {
         entropy_mult = 0.50;
     }
@@ -389,17 +367,7 @@ AEGIS_API void aegis_evaluate_trade_gate(
     const double effective_risk_pct = std::min(in_req->max_risk_per_trade_pct, kelly_pct) * entropy_mult;
     out_verdict->effective_risk_pct = effective_risk_pct;
 
-    if (effective_risk_pct <= 0.05) {
-        out_verdict->approved = 0;
-        safe_copy_reason(
-            out_verdict->reason,
-            sizeof(out_verdict->reason),
-            "REJECTED (KELLY <= 0): Negative or negligible mathematical expectancy from Fractional Kelly criterion."
-        );
-        return;
-    }
-
-    // 5. Execute 10,000,000+ path Merton Jump-Diffusion Monte Carlo Stress Test
+    // 5. Execute 10,000,000+ path Merton Jump-Diffusion Monte Carlo Stress Test (always populated for telemetry)
     MertonParams mc_in{};
     mc_in.spot_price = in_req->entry_price;
     mc_in.drift_annual = (in_req->direction >= 0 ? 0.05 : -0.05);
@@ -414,6 +382,39 @@ AEGIS_API void aegis_evaluate_trade_gate(
     mc_in.seed = 0xAE615C0DEULL;
 
     aegis_run_merton_mc(&mc_in, &out_verdict->mc_result);
+
+    // 5b. Require directional consensus (0 = NEUTRAL -> no trade)
+    if (in_req->direction == 0) {
+        out_verdict->approved = 0;
+        safe_copy_reason(
+            out_verdict->reason,
+            sizeof(out_verdict->reason),
+            "REJECTED (NEUTRAL CONSENSUS): 3-Agent Triad returned NEUTRAL / vetoed direction; no order placed."
+        );
+        return;
+    }
+
+    // 5c. Enforce Shannon Entropy conflict veto
+    if (entropy > 0.92) {
+        out_verdict->approved = 0;
+        safe_copy_reason(
+            out_verdict->reason,
+            sizeof(out_verdict->reason),
+            "REJECTED (ENTROPY VETO): High Shannon Entropy across 3-Agent Triad exceeds conflict threshold."
+        );
+        return;
+    }
+
+    // 5d. Enforce positive Fractional Kelly expectancy
+    if (effective_risk_pct <= 0.05) {
+        out_verdict->approved = 0;
+        safe_copy_reason(
+            out_verdict->reason,
+            sizeof(out_verdict->reason),
+            "REJECTED (KELLY <= 0): Negative or negligible mathematical expectancy from Fractional Kelly criterion."
+        );
+        return;
+    }
 
     // Scale asset-level CVaR_99 to account-equity tail impact via leverage ratio
     // Account Equity Loss Ratio = effective_risk_pct * (cvar_99_pct / sl_pct_100)
