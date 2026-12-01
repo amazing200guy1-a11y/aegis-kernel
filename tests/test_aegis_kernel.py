@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.kernel_bridge import CppKernelBridge
-from backend.main import app
+from backend.main import app, triad
 
 
 @pytest.fixture(scope="module")
@@ -77,7 +77,8 @@ def test_daily_max_loss_circuit_breaker_vetoes_and_flattens(kernel):
     assert verdict.force_flatten_all is True
 
 
-def test_end_to_end_fastapi_shocks_and_auto_banking():
+def test_end_to_end_fastapi_shocks_and_auto_banking(monkeypatch):
+    monkeypatch.setattr(triad, "_client", None)
     client = TestClient(app)
     client.post("/api/account/reset")
 
@@ -116,7 +117,8 @@ def test_end_to_end_fastapi_shocks_and_auto_banking():
     assert r4.json()["verdict"]["monte_carlo"]["paths_executed"] == 200000
 
 
-def test_quant_lab_determinism_race_candles_and_daemon():
+def test_quant_lab_determinism_race_candles_and_daemon(monkeypatch):
+    monkeypatch.setattr(triad, "_client", None)
     with TestClient(app) as client:
         # 1. Determinism Proof (3x seeded runs, zero drift)
         det = client.get("/api/benchmark/determinism")
