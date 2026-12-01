@@ -24,7 +24,7 @@ _load_dotenv_if_present()
 @dataclass(frozen=True)
 class Settings:
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     finnhub_api_key: str = os.getenv("FINNHUB_API_KEY", "")
     twelve_data_api_key: str = os.getenv("TWELVE_DATA_API_KEY", "")
     alpaca_api_key: str = os.getenv("ALPACA_API_KEY", "")
@@ -42,7 +42,7 @@ def get_settings() -> Settings:
     _load_dotenv_if_present()
     return Settings(
         gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         finnhub_api_key=os.getenv("FINNHUB_API_KEY", ""),
         twelve_data_api_key=os.getenv("TWELVE_DATA_API_KEY", ""),
         alpaca_api_key=os.getenv("ALPACA_API_KEY", ""),

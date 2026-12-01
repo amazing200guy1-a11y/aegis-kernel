@@ -35,9 +35,9 @@ class MacroCatalystOutput(BaseModel):
 
 class TechnicalStructureOutput(BaseModel):
     directional_bias: Literal["LONG", "SHORT", "NEUTRAL"]
-    entry_price: float = Field(..., gt=0.0)
-    stop_loss_price: float = Field(..., gt=0.0)
-    take_profit_price: float = Field(..., gt=0.0)
+    entry_price: float = Field(..., ge=0.00001)
+    stop_loss_price: float = Field(..., ge=0.00001)
+    take_profit_price: float = Field(..., ge=0.00001)
     confidence: float = Field(..., ge=0.0, le=1.0)
     reasoning: str
 

@@ -31,7 +31,13 @@ class DeliberationTriad:
         if settings.gemini_api_key:
             try:
                 from google import genai
-                self._client = genai.Client(api_key=settings.gemini_api_key)
+                from google.genai import types
+                self._client = genai.Client(
+                    api_key=settings.gemini_api_key,
+                    http_options=types.HttpOptions(
+                        retry_options=types.HttpRetryOptions(attempts=1)
+                    ),
+                )
             except Exception:
                 self._client = None
 
@@ -145,17 +151,35 @@ class DeliberationTriad:
     async def _call_gemini_json(self, prompt: str, schema_cls) -> dict:
         from google.genai import types
 
+        candidates = []
+        for m in [
+            self.settings.gemini_model,
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+        ]:
+            if m and m not in candidates:
+                candidates.append(m)
+
         def _invoke():
-            resp = self._client.models.generate_content(
-                model=self.settings.gemini_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=schema_cls,
-                    temperature=0.2,
-                ),
-            )
-            return json.loads(resp.text)
+            last_err = None
+            for model_name in candidates:
+                try:
+                    resp = self._client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_schema=schema_cls,
+                            temperature=0.2,
+                        ),
+                    )
+                    return json.loads(resp.text)
+                except Exception as exc:
+                    last_err = exc
+                    continue
+            raise last_err if last_err else RuntimeError("All Gemini failover models failed")
 
         return await asyncio.to_thread(_invoke)
 
