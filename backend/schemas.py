@@ -26,6 +26,9 @@ class TechnicalSnapshot(BaseModel):
 class MacroCatalystOutput(BaseModel):
     directional_bias: Literal["LONG", "SHORT", "NEUTRAL"]
     catalyst_type: str
+    regime_label: Literal["CALM", "TRENDING", "VOLATILITY_EXPANSION", "CRISIS_SHOCK"] = "TRENDING"
+    volatility_multiplier: float = Field(default=1.0, ge=0.5, le=3.5)
+    correlation_shock: float = Field(default=0.1, ge=0.0, le=1.0)
     jump_intensity: float = Field(..., ge=0.0, le=100.0)
     jump_mean: float = Field(..., ge=-0.25, le=0.25)
     jump_std: float = Field(..., ge=0.0, le=0.25)

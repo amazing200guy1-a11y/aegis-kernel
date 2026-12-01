@@ -341,15 +341,20 @@ class MarketDataClient:
         rs = avg_gain / avg_loss
         return round(100.0 - (100.0 / (1.0 + rs)), 2)
 
-    async def fetch_candles(self, symbol: str, count: int = 80) -> List[dict]:
-        """Returns clean OHLCV bars for interactive candlestick rendering."""
+    async def fetch_candles(self, symbol: str, count: int = 80) -> Tuple[List[dict], str]:
+        """Returns (OHLCV bars, data_source) with 120s TTL cache for free-tier safety."""
         sym = symbol.upper()
+        now = time.monotonic()
+        cached = self._candles_cache.get(sym)
+        if cached and (now - cached[0]) < 120.0:
+            return cached[1][-count:], "twelvedata_live_cached"
+
         if self.settings.twelve_data_api_key and await self.twelve_limiter.acquire():
             url = "https://api.twelvedata.com/time_series"
             params = {
                 "symbol": sym,
                 "interval": "1h",
-                "outputsize": count,
+                "outputsize": max(count, 80),
                 "apikey": self.settings.twelve_data_api_key,
             }
             try:
@@ -369,7 +374,8 @@ class MarketDataClient:
                                     "close": float(v["close"]),
                                 }
                             )
-                        return bars
+                        self._candles_cache[sym] = (now, bars)
+                        return bars[-count:], "twelvedata_live"
             except Exception:
                 pass
 
@@ -377,7 +383,6 @@ class MarketDataClient:
         anchor = float(base["price"])
         atr = float(base["atr_14"])
         now_sec = int(datetime.now(timezone.utc).timestamp()) // 3600 * 3600
-        # Deterministic realistic walk ending near anchor price
         import random
         rng = random.Random(hash(sym) & 0xFFFFFFFF)
         closes = [anchor]
@@ -400,7 +405,7 @@ class MarketDataClient:
                     "close": round(c, 5),
                 }
             )
-        return bars
+        return bars, "offline_fallback"
 
 
 def asset_pip_specs(symbol: str) -> Tuple[float, float]:

@@ -111,9 +111,14 @@ class DeliberationTriad:
         prompt = (
             f"You are Agent 1 (Macro Catalyst Analyst). Analyze this news headline for {symbol}.\n"
             f"Headline: {headline.headline}\nSource: {headline.source}\n"
-            "Estimate directional bias (LONG, SHORT, or NEUTRAL), catalyst_type, Merton jump parameters "
-            "(jump_intensity in [0, 80], jump_mean in [-0.15, 0.15], jump_std in [0.001, 0.12]), "
-            "confidence in [0.0, 1.0], and concise reasoning. Return strict JSON."
+            "Classify the market regime (regime_label: CALM, TRENDING, VOLATILITY_EXPANSION, or CRISIS_SHOCK) "
+            "and output structured parameters to re-parameterize our C++ Merton Monte Carlo engine:\n"
+            "- directional_bias (LONG, SHORT, NEUTRAL)\n"
+            "- catalyst_type\n"
+            "- volatility_multiplier in [0.8, 3.0] (e.g. 1.0 normal, 2.2 shock)\n"
+            "- correlation_shock in [0.0, 1.0] (cross-asset contagion factor)\n"
+            "- jump_intensity in [0, 80], jump_mean in [-0.15, 0.15], jump_std in [0.001, 0.12]\n"
+            "- confidence in [0.0, 1.0], and concise reasoning. Return strict JSON."
         )
         raw = await self._call_gemini_json(prompt, MacroCatalystOutput)
         return MacroCatalystOutput.model_validate(raw)
@@ -202,37 +207,45 @@ class DeliberationTriad:
         if "flash crash" in text or "liquidation" in text or "unwind" in text:
             bias = "SHORT"
             j_int, j_mean, j_std = 95.0, -0.055, 0.085
+            regime, vol_mult, corr_shock = "CRISIS_SHOCK", 2.4, 0.85
             m_conf = 0.84
             cat = "Liquidity Shock Cascade"
         elif "cpi" in text and ("spike" in text or "hot" in text or "beat" in text):
             bias = "SHORT" if "EUR" in symbol else "LONG"
             j_int, j_mean, j_std = 22.0, -0.004 if bias == "SHORT" else 0.004, 0.008
+            regime, vol_mult, corr_shock = "VOLATILITY_EXPANSION", 1.35, 0.30
             m_conf = 0.86
             cat = "Inflation Surprise Print"
         elif bearish_hits > bullish_hits:
             bias = "SHORT"
             j_int, j_mean, j_std = 28.0, -0.018, 0.016
+            regime, vol_mult, corr_shock = "VOLATILITY_EXPANSION", 1.5, 0.45
             m_conf = 0.78
             cat = "Macro Tightening / Risk-Off"
         elif bullish_hits > bearish_hits:
             bias = "LONG"
             j_int, j_mean, j_std = 16.0, 0.004, 0.007
+            regime, vol_mult, corr_shock = "TRENDING", 1.15, 0.20
             m_conf = 0.82
             cat = "Macro Liquidity Expansion"
         else:
             bias = "LONG" if tech.rsi_14 >= 50.0 else "SHORT"
             j_int, j_mean, j_std = 10.0, 0.001 if bias == "LONG" else -0.001, 0.004
+            regime, vol_mult, corr_shock = "CALM", 1.0, 0.10
             m_conf = 0.74
             cat = "Order-Flow Continuation"
 
         macro = MacroCatalystOutput(
             directional_bias=bias,
             catalyst_type=cat,
+            regime_label=regime,
+            volatility_multiplier=vol_mult,
+            correlation_shock=corr_shock,
             jump_intensity=j_int,
             jump_mean=j_mean,
             jump_std=j_std,
             confidence=m_conf,
-            reasoning=f"Catalyst '{cat}' detected from headline stream; Poisson jump lambda={j_int:.1f}/yr.",
+            reasoning=f"Regime {regime} (vol x{vol_mult:.2f}, corr={corr_shock:.2f}): '{cat}' with Poisson jump lambda={j_int:.1f}/yr.",
         )
 
         sl_dist = tech.atr_14 * 1.25

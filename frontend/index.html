@@ -326,6 +326,9 @@
           <div class="recessed-tray" style="margin-top: 12px; padding: 12px; font-family: var(--font-mono); font-size: 12px;" id="verdictReasonBox">
             Running first autonomous market check...
           </div>
+          <div class="recessed-tray" style="margin-top: 8px; padding: 10px 12px; font-family: var(--font-mono); font-size: 11px; color: var(--text-slate); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;" id="regimeBridgeBox">
+            <span>LLM Regime &rarr; C++ Kernel: waiting for schema parameters...</span>
+          </div>
 
           <div class="triad-grid">
             <div class="recessed-tray" style="padding: 12px;">
@@ -373,7 +376,7 @@
       <div class="titanium-card panel-pad">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
           <div>
-            <div style="font-size: 18px; font-weight: 700;">Live Price Chart &amp; Safety Levels</div>
+            <div style="font-size: 18px; font-weight: 700;">Live Price Chart &amp; Safety Levels <span class="status-pill ok" id="chartSourcePill" style="margin-left: 8px;">LOADING</span></div>
             <div style="font-size: 12px; color: var(--text-slate);">
               Green = price rose | Red = price fell. Hover any candle to inspect exact Open / High / Low / Close prices.
             </div>
@@ -771,6 +774,11 @@
         `Entropy: ${v.shannon_entropy.toFixed(3)} bits | Safe Risk: ${v.effective_risk_pct.toFixed(2)}% (${v.entropy_multiplier.toFixed(2)}x)`;
 
       const a1 = t.macro_agent, a2 = t.technical_agent, a3 = t.adversarial_agent;
+      document.getElementById('regimeBridgeBox').innerHTML =
+        `<span>Regime Schema: <strong style="color:var(--text);">${a1.regime_label || 'TRENDING'}</strong></span>` +
+        `<span>Vol Mult: <strong style="color:var(--text);">x${(a1.volatility_multiplier || 1).toFixed(2)}</strong></span>` +
+        `<span>Corr Shock: <strong style="color:var(--text);">${(a1.correlation_shock || 0).toFixed(2)}</strong></span>` +
+        `<span>Jump &lambda;: <strong style="color:var(--text);">${(a1.jump_intensity || 0).toFixed(1)}/yr</strong></span>`;
       document.getElementById('agent1Bias').className = biasPillClass(a1.directional_bias);
       document.getElementById('agent1Bias').textContent = `${a1.directional_bias} ${Math.round(a1.confidence*100)}%`;
       document.getElementById('agent1Reason').textContent = a1.reasoning;
@@ -853,6 +861,12 @@
 
       const data = await fetch(`/api/market/candles?symbol=${encodeURIComponent(sym)}&count=65`).then(r => r.json());
       const tech = data.technical;
+      const srcPill = document.getElementById('chartSourcePill');
+      if (srcPill) {
+        const isLive = (data.source || '').includes('twelvedata_live');
+        srcPill.className = `status-pill ${isLive ? 'ok' : ''}`;
+        srcPill.textContent = isLive ? 'LIVE TWELVE DATA (1H)' : 'HISTORICAL SNAPSHOT';
+      }
       cachedCandleDec = sym === 'EUR/USD' ? 5 : 2;
       cachedCandles = data.candles || [];
 

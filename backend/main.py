@@ -67,6 +67,11 @@ async def _execute_pipeline(
     sl = consensus.technical_agent.stop_loss_price
     tp = consensus.technical_agent.take_profit_price
 
+    # Re-parameterize C++ Merton SDE using structured Gemini regime shift outputs
+    effective_sigma = tech.ewma_vol_annual * consensus.macro_agent.volatility_multiplier * (
+        1.0 + 0.35 * consensus.macro_agent.correlation_shock
+    )
+
     verdict = kernel.evaluate_trade_gate(
         account_balance=broker.balance,
         realized_daily_pnl=broker.realized_daily_pnl,
@@ -82,7 +87,7 @@ async def _execute_pipeline(
         direction=direction_int,
         agent_probs=agent_probs,
         agent_bull_weights=bull_weights,
-        volatility_annual=tech.ewma_vol_annual,
+        volatility_annual=effective_sigma,
         jump_intensity=consensus.macro_agent.jump_intensity,
         jump_mean=consensus.macro_agent.jump_mean,
         jump_std=consensus.macro_agent.jump_std,
@@ -229,9 +234,9 @@ async def force_daemon_cycle():
 
 @app.get("/api/market/candles")
 async def get_market_candles(symbol: str = "EUR/USD", count: int = 80):
-    bars = await market_data.fetch_candles(symbol, count=max(20, min(200, count)))
+    bars, source = await market_data.fetch_candles(symbol, count=max(20, min(200, count)))
     tech = await market_data.fetch_technical_snapshot(symbol, kernel_bridge=kernel)
-    return {"symbol": symbol.upper(), "candles": bars, "technical": tech.model_dump()}
+    return {"symbol": symbol.upper(), "source": source, "candles": bars, "technical": tech.model_dump()}
 
 
 @app.get("/api/benchmark")
