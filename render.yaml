@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: aegis-kernel
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: FINNHUB_API_KEY
+        sync: false
+      - key: TWELVE_DATA_API_KEY
+        sync: false
+      - key: ALPACA_API_KEY
+        sync: false
+      - key: ALPACA_SECRET_KEY
+        sync: false
+      - key: ALPACA_BASE_URL
+        value: https://paper-api.alpaca.markets
+      - key: AEGIS_DAILY_MAX_LOSS_PCT
+        value: "2.0"
+      - key: AEGIS_MAX_RISK_PER_TRADE_PCT
+        value: "1.0"
+      - key: AEGIS_MAX_CVAR99_PCT
+        value: "2.5"
+      - key: AEGIS_MC_PATHS
+        value: "10000000"
