@@ -213,7 +213,7 @@ class DeliberationTriad:
         elif "cpi" in text and ("spike" in text or "hot" in text or "beat" in text):
             bias = "SHORT" if "EUR" in symbol else "LONG"
             j_int, j_mean, j_std = 22.0, -0.004 if bias == "SHORT" else 0.004, 0.008
-            regime, vol_mult, corr_shock = "VOLATILITY_EXPANSION", 1.35, 0.30
+            regime, vol_mult, corr_shock = "TRENDING", 1.10, 0.15
             m_conf = 0.86
             cat = "Inflation Surprise Print"
         elif bearish_hits > bullish_hits:
