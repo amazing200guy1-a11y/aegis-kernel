@@ -65,7 +65,7 @@ class AutonomousMarketDaemon:
         self.pipeline_runner = pipeline_runner
 
         self.enabled: bool = True
-        self.cycle_interval_sec: int = 12
+        self.cycle_interval_sec: int = 30
         self.tick_interval_sec: int = 3
         self.cycle_count: int = 0
         self.cursor: int = 0

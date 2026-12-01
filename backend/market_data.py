@@ -193,13 +193,16 @@ DEFAULT_SNAPSHOTS: Dict[str, dict] = {
 
 
 class MarketDataClient:
-    """Rate-limited Finnhub + Twelve Data client with graceful offline resilience."""
+    """Rate-limited Finnhub + Twelve Data client with TTL caching & offline resilience."""
 
     def __init__(self, settings: Settings):
         self.settings = settings
         self.triage = FastNewsTriage()
-        self.finnhub_limiter = TokenBucketRateLimiter(rate_per_sec=1.0, capacity=10.0)
-        self.twelve_limiter = TokenBucketRateLimiter(rate_per_sec=0.12, capacity=6.0)
+        self.finnhub_limiter = TokenBucketRateLimiter(rate_per_sec=0.8, capacity=10.0)
+        self.twelve_limiter = TokenBucketRateLimiter(rate_per_sec=0.1, capacity=6.0)
+        self._headline_cache: Dict[str, Tuple[float, HeadlineItem]] = {}
+        self._tech_cache: Dict[str, Tuple[float, TechnicalSnapshot]] = {}
+        self._candles_cache: Dict[str, Tuple[float, List[dict]]] = {}
 
     async def fetch_top_headline(self, symbol: str, override_headline: Optional[str] = None) -> HeadlineItem:
         if override_headline:
@@ -216,8 +219,14 @@ class MarketDataClient:
                 category="catalyst",
             )
 
+        sym = symbol.upper()
+        now = time.monotonic()
+        cached = self._headline_cache.get(sym)
+        if cached and (now - cached[0]) < 60.0:
+            return cached[1]
+
         if self.settings.finnhub_api_key and await self.finnhub_limiter.acquire():
-            category = "crypto" if "BTC" in symbol.upper() else "forex"
+            category = "crypto" if "BTC" in sym else "forex"
             url = "https://finnhub.io/api/v1/news"
             params = {"category": category, "token": self.settings.finnhub_api_key}
             try:
@@ -226,20 +235,27 @@ class MarketDataClient:
                     if resp.status_code == 200:
                         filtered = self.triage.filter_and_score(resp.json()[:20])
                         if filtered:
+                            self._headline_cache[sym] = (now, filtered[0])
                             return filtered[0]
             except Exception:
                 pass
 
-        return HeadlineItem(
+        item = HeadlineItem(
             headline=f"{symbol} institutional order-flow consolidates ahead of scheduled macro liquidity release",
             source="Aegis Cached Feed",
             timestamp=datetime.now(timezone.utc).isoformat(),
             impact_score=0.58,
             category="macro",
         )
+        self._headline_cache[sym] = (now, item)
+        return item
 
     async def fetch_technical_snapshot(self, symbol: str, kernel_bridge=None) -> TechnicalSnapshot:
         sym = symbol.upper()
+        now = time.monotonic()
+        cached = self._tech_cache.get(sym)
+        if cached and (now - cached[0]) < 120.0:
+            return cached[1]
         if self.settings.twelve_data_api_key and await self.twelve_limiter.acquire():
             url = "https://api.twelvedata.com/time_series"
             params = {
@@ -270,7 +286,7 @@ class MarketDataClient:
                             if kernel_bridge
                             else 0.15
                         )
-                        return TechnicalSnapshot(
+                        snap = TechnicalSnapshot(
                             symbol=sym,
                             timeframe="1H",
                             price=price,
@@ -282,6 +298,8 @@ class MarketDataClient:
                             spread_bps=1.2,
                             returns_series=returns[-16:],
                         )
+                        self._tech_cache[sym] = (now, snap)
+                        return snap
             except Exception:
                 pass
 
@@ -292,7 +310,7 @@ class MarketDataClient:
             if kernel_bridge
             else base["ewma_vol_annual"]
         )
-        return TechnicalSnapshot(
+        snap = TechnicalSnapshot(
             symbol=sym,
             timeframe="1H",
             price=base["price"],
@@ -304,6 +322,8 @@ class MarketDataClient:
             spread_bps=base["spread_bps"],
             returns_series=returns,
         )
+        self._tech_cache[sym] = (now, snap)
+        return snap
 
     @staticmethod
     def _compute_rsi(closes: List[float], period: int = 14) -> float:

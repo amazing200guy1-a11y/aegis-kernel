@@ -1,6 +1,8 @@
 import asyncio
+import hashlib
 import json
-from typing import Tuple
+import time
+from typing import Dict, Tuple
 
 from backend.config import Settings
 from backend.kernel_bridge import CppKernelBridge
@@ -24,6 +26,8 @@ class DeliberationTriad:
         self.settings = settings
         self.kernel = kernel
         self._client = None
+        self._cooldown_until: float = 0.0
+        self._last_llm_cache: Dict[str, Tuple[float, str, Tuple[MacroCatalystOutput, TechnicalStructureOutput, AdversarialAuditOutput]]] = {}
         if settings.gemini_api_key:
             try:
                 from google import genai
@@ -39,15 +43,26 @@ class DeliberationTriad:
         technical: TechnicalStructureOutput
         auditor: AdversarialAuditOutput
 
-        if self._client is not None:
+        now = time.monotonic()
+        headline_sig = hashlib.blake2b(headline.headline.encode("utf-8"), digest_size=8).hexdigest()
+        cached = self._last_llm_cache.get(symbol)
+
+        # Reuse recent live Gemini deliberation if headline unchanged within 180s (protects free-tier RPM/RPD!)
+        if cached and cached[1] == headline_sig and (now - cached[0]) < 180.0:
+            macro, technical, auditor = cached[2]
+            mode = "gemini_live"
+        elif self._client is not None and now >= self._cooldown_until:
             try:
                 macro, technical = await asyncio.gather(
                     self._run_macro_agent(symbol, headline),
                     self._run_technical_agent(symbol, tech),
                 )
                 auditor = await self._run_adversarial_auditor(symbol, headline, tech, macro, technical)
+                self._last_llm_cache[symbol] = (now, headline_sig, (macro, technical, auditor))
                 mode = "gemini_live"
             except Exception:
+                # Back off 60s on quota/rate-limit (429) or transient error without crashing daemon
+                self._cooldown_until = now + 60.0
                 macro, technical, auditor = self._heuristic_triad(symbol, headline, tech)
         else:
             macro, technical, auditor = self._heuristic_triad(symbol, headline, tech)
