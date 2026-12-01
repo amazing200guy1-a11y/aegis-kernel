@@ -1,96 +1,104 @@
 # Aegis-Kernel
 
-> **90% Deterministic C++17 Quantitative Risk & Stochastic Math Kernel / 10% Multi-Agent LLM Catalyst Triad**
+**Autonomous Multi-Agent Financial Decision Engine & C++17 Stochastic Risk Kernel**
 
-**Aegis-Kernel** solves the single biggest failure mode of autonomous financial AI agents: **numerical hallucination and unbounded tail risk**. Instead of letting an LLM calculate position sizes, predict drawdown limits, or execute raw orders, Aegis-Kernel isolates the LLM strictly to semantic catalyst reasoning while a compiled, zero-allocation **C++17 Risk Kernel** holds absolute mathematical veto power at **10,000,000+ Monte Carlo paths per second**.
+Aegis-Kernel is a real-time, continuously running trading risk and execution workstation built specifically to solve the #1 failure mode of autonomous AI in finance: **unbounded risk and numerical hallucination**.
+
+Instead of letting an LLM guess position sizes or fire unchecked orders, Aegis-Kernel pairs a **3-Agent LLM Deliberation Triad** (for reading breaking news and market structure) with a compiled, multi-threaded **C++17 Stochastic Risk Kernel** that stress-tests **10,000,000+ market shock paths in under 200 milliseconds** before any trade can execute.
+
+---
+
+## Why This Architecture Wins
+
+| Problem With Standard AI Agents | How Aegis-Kernel Solves It |
+|:---|:---|
+| LLMs hallucinate numbers and lot sizes | **C++17 Deterministic Sizing:** Exact position sizing and Fractional Kelly math run strictly in compiled C++, never inside an LLM prompt. |
+| Single agents fall for clickbait or hype | **3-Agent Deliberation Triad:** Macro Catalyst Analyst + Technical Structure Validator + **Adversarial Risk Auditor (Devil's Advocate)** must reach consensus. Conflict is measured via **Shannon Entropy $H(X)$**. |
+| One flash crash can wipe out an account | **10M-Path Merton Jump-Diffusion Gate:** Models sudden news jumps ($dN_t$) and blocks trades whenever $\text{CVaR}_{99}$ tail risk exceeds the account safety limit. |
+| Humans miss moves or fail to take profit | **Autonomous Live Daemon + 1.5R Auto-Bank:** Scans `EUR/USD`, `BTC/USD`, `XAU/USD`, `SPY` continuously via WebSocket, automatically banks 50% profit at `1.5R`, shifts Stop-Loss to breakeven, and hard-locks the account at `2.0%` daily drawdown. |
 
 ---
 
 ## System Architecture
 
 ```text
-  [ Finnhub News ] + [ Twelve Data OHLCV/ATR/RSI ]
+  [ Finnhub Live News ] + [ Twelve Data 1H OHLCV / ATR / RSI ]
                          │
-                         ▼ (Sub-ms Noise Filter & Token-Bucket Guard)
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │ 10% LLM LAYER: 3-AGENT DELIBERATION TRIAD (Gemini Structured JSON)  │
-  │   1. Macro Catalyst Analyst     → Extracts directional jump bias     │
-  │   2. Technical Validator        → Maps 1H ATR/RSI & liquidity zones │
-  │   3. Adversarial Risk Auditor   → Devil's advocate tail-risk check  │
-  └──────────────────────┬──────────────────────────────────────────────┘
-                         │ Structured Pydantic v2 Consensus
+                         ▼ (Rust FNV-1a / Sub-ms Noise Triage & Rate Guard)
+  ┌──────────────────────────────────────────────────────────────────────┐
+  │ AUTONOMOUS DAEMON & 3-AGENT DELIBERATION TRIAD (Gemini JSON Schema)  │
+  │   1. Macro Catalyst Analyst     → Extracts directional jump thesis   │
+  │   2. Technical Validator        → Maps Entry, Stop-Loss & 1.5R TP    │
+  │   3. Adversarial Risk Auditor   → Challenges liquidity & spread traps│
+  └──────────────────────┬───────────────────────────────────────────────┘
+                         │ Typed Consensus + Shannon Entropy H(X)
                          ▼
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │ 90% DETERMINISTIC C++17 KERNEL (Zero-Allocation Multi-Threaded CPU) │
-  │   • 10,000,000+ Merton Jump-Diffusion paths/sec (std::chrono)       │
-  │   • Shannon Entropy H(X) conflict scaling across Triad agents       │
-  │   • Fractional Kelly (c = 0.25) + Exact Institutional Lot Sizing    │
-  │   • CVaR-99 (Expected Shortfall) Tail-Risk Veto                     │
-  │   • Hard 2.0% Daily Max-Loss Circuit Breaker + 1.5R Auto-Bank       │
-  └──────────────────────┬──────────────────────────────────────────────┘
+  ┌──────────────────────────────────────────────────────────────────────┐
+  │ COMPILED C++17 RISK KERNEL (50M+ Paths/Sec • Zero Heap Alloc Loop)   │
+  │   • 10,000,000 Merton Jump-Diffusion stress paths (std::thread)      │
+  │   • CVaR-99 (Expected Shortfall) tail-risk veto                      │
+  │   • Fractional Kelly (c = 0.25) & exact institutional lot sizing     │
+  │   • Hard 2.0% Daily Max-Loss Circuit Breaker & force-flatten         │
+  └──────────────────────┬───────────────────────────────────────────────┘
                          │
            ┌─────────────┴─────────────┐
      [ APPROVED ]               [ VETOED / LOCKED ]
            │                           │
            ▼                           ▼
    Paper Broker / Alpaca       Blocked & Logged in Audit Stream
+   (Auto-Bank 50% @ 1.5R)      (Reason pushed live via WebSocket)
 ```
 
 ---
 
-## Mathematical Specification
+## Quantitative Formulas Implemented in C++17
 
-### 1. Merton Jump-Diffusion SDE (10M+ Paths/Sec C++ Kernel)
-Breaking macro catalysts trigger discontinuous price jumps beyond continuous Brownian motion:
-$$dS_t = \mu S_t dt + \sigma S_t dW_t + J_t S_t dN_t$$
-where $W_t$ is standard Brownian motion, $N_t$ is a Poisson jump process with intensity $\lambda$, and $J_t$ is the log-normal jump shock parameterized by Agent 1.
-
-### 2. Conditional Value-at-Risk ($\text{CVaR}_{99}$ / Expected Shortfall)
-Evaluated across all 10,000,000 simulated paths using a lock-free, L1/L2-cache-resident histogram (zero heap allocations inside the hot loop):
-$$\text{CVaR}_{0.99} = \mathbb{E}\left[ L \;\middle|\; L \ge \text{VaR}_{0.99} \right]$$
-
-### 3. Shannon Entropy of Multi-Agent Consensus
-Measures epistemic conflict across the 3-agent triad:
-$$H(X) = - \sum_{i=1}^{n} P(x_i) \log_2 P(x_i)$$
-High entropy ($H > 0.65$ bits) halves exposure; extreme conflict ($H > 0.92$ bits) automatically vetoes execution.
-
-### 4. Fractional Kelly Criterion & Exact Lot Sizing
-$$f^* = c \times \left( \frac{p \cdot b - q}{b} \right), \quad c = 0.25$$
-$$\text{Lot Size} = \frac{\text{Account Balance} \times \text{Effective Risk \%}}{\text{Stop Loss Pips} \times \text{Pip Value}}$$
-
-### 5. RiskMetrics EWMA Volatility
-$$\sigma_t^2 = \lambda \sigma_{t-1}^2 + (1 - \lambda) r_{t-1}^2, \quad \lambda = 0.94$$
+1. **Merton Jump-Diffusion SDE** *(models sudden macro shock gaps)*:
+   $$dS_t = \mu S_t dt + \sigma S_t dW_t + J_t S_t dN_t$$
+2. **Conditional Value-at-Risk ($\text{CVaR}_{99}$ / Expected Shortfall)** *(average loss in the worst 1% of 10M paths)*:
+   $$\text{CVaR}_{0.99} = \mathbb{E}\left[ L \;\middle|\; L \ge \text{VaR}_{0.99} \right]$$
+3. **Shannon Entropy of Multi-Agent Consensus** *(scales down or blocks trades when agents disagree)*:
+   $$H(X) = - \sum_{i=1}^{n} P(x_i) \log_2 P(x_i)$$
+4. **Quarter-Kelly Criterion & Exact Lot Sizing**:
+   $$f^* = 0.25 \times \left( \frac{p \cdot b - q}{b} \right), \qquad \text{Lot Size} = \frac{\text{Account Balance} \times \text{Effective Risk \%}}{\text{Stop Loss Pips} \times \text{Pip Value}}$$
+5. **RiskMetrics EWMA Volatility**:
+   $$\sigma_t^2 = 0.94\,\sigma_{t-1}^2 + 0.06\,r_{t-1}^2$$
 
 ---
 
-### 4-Screen Sculpted Titanium Workstation
-1. **Command & Risk Gate**: Autonomous Market Daemon (`12s` live universe scan loop over WebSocket `/ws/telemetry`), 3-Agent Deliberation Triad, Shannon Entropy gauge, Merton distribution histogram, and 1-Click Historical Market Shock Replayer.
-2. **Market Chart**: Interactive 1H OHLCV candlestick chart (`lightweight-charts`) with Entry, Stop-Loss, and 1.5R Auto-Bank price levels drawn directly on the chart.
-3. **Positions & Ledger**: Live paper account equity trajectory, 1.5R 50% auto-profit banking, breakeven SL shift, and immutable Risk Gate Audit Trail.
-4. **Quant Math Lab**: Live **C++17 vs Pure Python Hardware Speed Race** and **3x Seeded Determinism Proof** verifying zero floating-point drift across 1,000,000-path simulations.
+## 4-Screen Workstation & Verification Tools
+
+1. **Command & Risk Gate**: Autonomous Market Daemon (`12s` live scan loop pushed over `/ws/telemetry`), 3-Agent Triad breakdown, Merton histogram, and **1-Click Historical Market Shock Replayer** (test CPI beats, Crypto Flash Crashes, Carry Unwinds, and 2.1% Drawdown Locks instantly).
+2. **Market Chart**: Interactive 1H red/green OHLCV candlestick chart (`lightweight-charts`) displaying Entry, Stop-Loss, and 1.5R Auto-Bank price levels.
+3. **Positions & Ledger**: Live paper account equity curve, open positions with 1.5R 50% auto-profit banking & breakeven lock, and immutable audit trail.
+4. **Quant Math Lab**:
+   - **C++17 vs Pure Python Hardware Race** — measures live paths/sec speedup directly on your CPU.
+   - **Determinism Proof (3x Seeded Run)** — runs 1,000,000 paths 3 times consecutively and verifies `0.000000` floating-point drift.
 
 ---
 
-## Quick Start (1-Command Verification)
+## Quick Start (Zero-Setup Verification)
 
-### Linux / macOS
-```bash
-./cpp_kernel/build.sh
-pip install -r requirements.txt
-pytest -v
-uvicorn backend.main:app --reload
-```
+Works **out of the box** without paid API keys (uses real compiled C++17 + Historical Shock Replayer + built-in Paper Broker), and seamlessly switches to live **Gemini**, **Finnhub**, **Twelve Data**, and **Alpaca Paper** when keys are added to `.env`.
 
 ### Windows
 ```powershell
 .\cpp_kernel\build.bat
 pip install -r requirements.txt
-python -m pytest -v
-python -m uvicorn backend.main:app --reload
+python -m pytest -v tests/
+python -m uvicorn backend.main:app --port 8000
+```
+
+### Linux / macOS
+```bash
+./cpp_kernel/build.sh
+pip install -r requirements.txt
+pytest -v tests/
+uvicorn backend.main:app --port 8000
 ```
 
 ### Docker
 ```bash
 docker compose up --build
 ```
-Open `http://127.0.0.1:8000` to access the live **Dark Titanium Telemetry Cockpit** and click any **1-Click Historical Market Shock Replayer** button.
+Open **`http://127.0.0.1:8000`** in your browser.

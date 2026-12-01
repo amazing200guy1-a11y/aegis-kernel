@@ -290,7 +290,7 @@
         </div>
         <div>
           <div class="brand-title">Aegis-Kernel</div>
-          <div class="brand-sub">90% Deterministic C++17 Stochastic Engine / 10% Multi-Agent Triad</div>
+          <div class="brand-sub">Autonomous Multi-Agent Trading &amp; C++17 Stochastic Risk Engine</div>
         </div>
       </div>
 
@@ -451,11 +451,11 @@
               1H OHLCV candlesticks with deterministic Entry, Stop-Loss, and 1.5R Auto-Bank lines.
             </div>
           </div>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button class="btn btn-sm btn-platinum" onclick="loadChartSymbol('EUR/USD')">EUR/USD</button>
-            <button class="btn btn-sm" onclick="loadChartSymbol('BTC/USD')">BTC/USD</button>
-            <button class="btn btn-sm" onclick="loadChartSymbol('XAU/USD')">XAU/USD</button>
-            <button class="btn btn-sm" onclick="loadChartSymbol('SPY')">SPY</button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="chartSymbolButtons">
+            <button class="btn btn-sm btn-platinum" data-sym="EUR/USD" onclick="loadChartSymbol('EUR/USD')">EUR/USD</button>
+            <button class="btn btn-sm" data-sym="BTC/USD" onclick="loadChartSymbol('BTC/USD')">BTC/USD</button>
+            <button class="btn btn-sm" data-sym="XAU/USD" onclick="loadChartSymbol('XAU/USD')">XAU/USD</button>
+            <button class="btn btn-sm" data-sym="SPY" onclick="loadChartSymbol('SPY')">SPY</button>
           </div>
         </div>
 
@@ -869,19 +869,30 @@
 
     async function loadChartSymbol(sym) {
       currentChartSymbol = sym;
+      document.querySelectorAll('#chartSymbolButtons button').forEach(b => {
+        b.classList.toggle('btn-platinum', b.getAttribute('data-sym') === sym);
+      });
+
       const data = await fetch(`/api/market/candles?symbol=${encodeURIComponent(sym)}`).then(r => r.json());
       const tech = data.technical;
+      const isFx = sym.includes('EUR') || sym.includes('GBP') || sym.includes('USD/') && !sym.includes('BTC') && !sym.includes('XAU');
+      const dec = sym === 'EUR/USD' ? 5 : 2;
+      const minMv = sym === 'EUR/USD' ? 0.00001 : 0.01;
+
       document.getElementById('chartMetaSymbol').textContent = data.symbol;
-      document.getElementById('chartMetaAtr').textContent = tech.atr_14.toFixed(4);
+      document.getElementById('chartMetaAtr').textContent = tech.atr_14.toFixed(dec);
       document.getElementById('chartMetaRsi').textContent = tech.rsi_14.toFixed(1);
       document.getElementById('chartMetaVol').textContent = `${(tech.ewma_vol_annual * 100).toFixed(1)}%`;
-      document.getElementById('chartMetaLiq').textContent = `${tech.liquidity_low.toFixed(4)} - ${tech.liquidity_high.toFixed(4)}`;
+      document.getElementById('chartMetaLiq').textContent = `${tech.liquidity_low.toFixed(dec)} - ${tech.liquidity_high.toFixed(dec)}`;
 
       const container = document.getElementById('tvChartContainer');
-      if (typeof LightweightCharts !== 'undefined') {
+      const chartWidth = Math.max(container.clientWidth || 0, container.parentElement ? container.parentElement.clientWidth - 40 : 900);
+
+      if (typeof LightweightCharts !== 'undefined' && typeof LightweightCharts.createChart === 'function') {
         if (!tvChart) {
+          container.innerHTML = '';
           tvChart = LightweightCharts.createChart(container, {
-            width: container.clientWidth || 900,
+            width: chartWidth,
             height: 400,
             layout: { background: { color: '#0E131D' }, textColor: '#94A3B8' },
             grid: { vertLines: { color: 'rgba(200,220,240,0.05)' }, horzLines: { color: 'rgba(200,220,240,0.05)' } },
@@ -889,11 +900,25 @@
             timeScale: { borderColor: 'rgba(200,220,240,0.12)', timeVisible: true },
           });
           tvSeries = tvChart.addCandlestickSeries({
-            upColor: '#6EE7B7', downColor: '#FDA4AF',
-            borderUpColor: '#6EE7B7', borderDownColor: '#FDA4AF',
-            wickUpColor: '#6EE7B7', wickDownColor: '#FDA4AF',
+            upColor: '#10B981',
+            downColor: '#F43F5E',
+            borderUpColor: '#10B981',
+            borderDownColor: '#F43F5E',
+            wickUpColor: '#10B981',
+            wickDownColor: '#F43F5E',
           });
+          window.addEventListener('resize', () => {
+            if (tvChart && container.clientWidth > 0) {
+              tvChart.resize(container.clientWidth, 400);
+            }
+          });
+        } else if (chartWidth > 0) {
+          tvChart.resize(chartWidth, 400);
         }
+
+        tvSeries.applyOptions({
+          priceFormat: { type: 'price', precision: dec, minMove: minMv },
+        });
         tvSeries.setData(data.candles);
         priceLines.forEach(pl => tvSeries.removePriceLine(pl));
         priceLines = [];
@@ -901,15 +926,53 @@
         if (lastExecution && lastExecution.symbol === sym && lastExecution.triad) {
           const ta = lastExecution.triad.technical_agent;
           priceLines.push(tvSeries.createPriceLine({ price: ta.entry_price, color: '#E2E8F0', lineWidth: 1, title: 'ENTRY' }));
-          priceLines.push(tvSeries.createPriceLine({ price: ta.stop_loss_price, color: '#FDA4AF', lineWidth: 1, lineStyle: 2, title: 'STOP LOSS' }));
+          priceLines.push(tvSeries.createPriceLine({ price: ta.stop_loss_price, color: '#F43F5E', lineWidth: 1, lineStyle: 2, title: 'STOP LOSS' }));
           if (lastExecution.verdict && lastExecution.verdict.tp1_auto_bank_price > 0) {
-            priceLines.push(tvSeries.createPriceLine({ price: lastExecution.verdict.tp1_auto_bank_price, color: '#6EE7B7', lineWidth: 1, lineStyle: 2, title: '1.5R AUTO-BANK' }));
+            priceLines.push(tvSeries.createPriceLine({ price: lastExecution.verdict.tp1_auto_bank_price, color: '#10B981', lineWidth: 1, lineStyle: 2, title: '1.5R AUTO-BANK' }));
           }
         }
-        tvChart.timeScale().fitContent();
+        requestAnimationFrame(() => {
+          if (tvChart) {
+            if (container.clientWidth > 0) tvChart.resize(container.clientWidth, 400);
+            tvChart.timeScale().fitContent();
+          }
+        });
       } else {
-        container.innerHTML = `<div style="padding:20px;font-family:var(--font-mono);font-size:12px;">Candlestick stream ready (${data.candles.length} 1H bars loaded for ${sym}).</div>`;
+        renderFallbackCandlesCanvas(container, data.candles, dec);
       }
+    }
+
+    function renderFallbackCandlesCanvas(container, candles, dec) {
+      container.innerHTML = '<canvas id="fallbackCandleCanvas" width="960" height="400"></canvas>';
+      const canvas = document.getElementById('fallbackCandleCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#0E131D';
+      ctx.fillRect(0, 0, w, h);
+      if (!candles || !candles.length) return;
+
+      const highs = candles.map(c => c.high);
+      const lows = candles.map(c => c.low);
+      const maxP = Math.max(...highs), minP = Math.min(...lows);
+      const span = Math.max(1e-6, maxP - minP);
+      const pad = 30;
+      const stepX = (w - 80) / candles.length;
+      const toY = p => h - pad - ((p - minP) / span) * (h - pad * 2);
+
+      candles.forEach((c, i) => {
+        const x = 20 + i * stepX + stepX * 0.5;
+        const bull = c.close >= c.open;
+        const color = bull ? '#10B981' : '#F43F5E';
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x, toY(c.high));
+        ctx.lineTo(x, toY(c.low));
+        ctx.stroke();
+        const top = toY(Math.max(c.open, c.close));
+        const bot = toY(Math.min(c.open, c.close));
+        ctx.fillRect(x - Math.max(2, stepX * 0.32), top, Math.max(4, stepX * 0.64), Math.max(2, bot - top));
+      });
     }
 
     async function runSpeedRace() {
