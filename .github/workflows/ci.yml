@@ -1,0 +1,29 @@
+name: Aegis-Kernel CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile C++17 Risk Kernel & Run 10M-Path Benchmark
+        run: |
+          chmod +x cpp_kernel/build.sh
+          ./cpp_kernel/build.sh
+      - name: Build & Test Rust News Triage Engine
+        run: |
+          cd rust_triage
+          cargo test --release
+          cargo build --release
+      - name: Install Python Dependencies
+        run: pip install -r requirements.txt
+      - name: Run Full Pytest Suite
+        run: python -m pytest -v tests/

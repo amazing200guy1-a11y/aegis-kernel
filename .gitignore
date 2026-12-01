@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+*.exe
+*.dll
+*.so
+*.dylib
+!cpp_kernel/risk_kernel.dll
+.pytest_cache/
+.venv/
+venv/

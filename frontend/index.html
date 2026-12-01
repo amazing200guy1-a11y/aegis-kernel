@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aegis-Kernel | Deterministic C++ Risk &amp; Multi-Agent Execution Cockpit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #04070D;
+      --bg-card: linear-gradient(160deg, #1A2230 0%, #0E131D 100%);
+      --bg-tray: #090D14;
+      --border: rgba(200, 220, 240, 0.12);
+      --border-bright: rgba(200, 220, 240, 0.28);
+      --text: #F8FAFC;
+      --text-dim: #94A3B8;
+      --text-muted: #64748B;
+      --green: #10B981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --red: #F43F5E;
+      --red-bg: rgba(244, 63, 94, 0.14);
+      --amber: #F59E0B;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --blue: #38BDF8;
+      --blue-bg: rgba(56, 189, 248, 0.14);
+      --font-sans: 'Outfit', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 15% 0%, #101A2E 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .container { max-width: 1380px; margin: 0 auto; padding: 20px 24px 48px; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 16px; padding-bottom: 18px;
+      border-bottom: 1px solid var(--border); margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .crest {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #1E293B, #0F172A);
+      border: 1px solid var(--border-bright);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 18px rgba(56, 189, 248, 0.15);
+    }
+    .brand h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+    .brand .sub { font-size: 12px; color: var(--text-dim); font-family: var(--font-mono); }
+
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+    .btn {
+      background: #172030; color: var(--text); border: 1px solid var(--border);
+      padding: 9px 14px; border-radius: 9px; font-family: var(--font-sans);
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.18s ease;
+    }
+    .btn:hover { border-color: var(--border-bright); background: #1F2B40; transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #E2E8F0, #CBD5E1); color: #090D14; border: none;
+    }
+    .btn-primary:hover { background: #F8FAFC; }
+    .btn-danger { background: var(--red-bg); border-color: rgba(244,63,94,0.4); color: #FDA4AF; }
+    .btn-emerald { background: var(--green-bg); border-color: rgba(16,185,129,0.4); color: #6EE7B7; }
+    .btn-amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #FCD34D; }
+
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .tray {
+      background: var(--bg-tray); border: 1px solid rgba(200,220,240,0.08);
+      border-radius: 10px; padding: 12px;
+    }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); font-weight: 600; }
+    .kpi-val { font-size: 24px; font-weight: 800; font-family: var(--font-mono); margin-top: 4px; }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
+      border-radius: 999px; font-size: 11px; font-family: var(--font-mono); font-weight: 600;
+      border: 1px solid var(--border); background: #131B29; color: var(--text-dim);
+    }
+    .pill.green { background: var(--green-bg); border-color: rgba(16,185,129,0.4); color: #6EE7B7; }
+    .pill.red { background: var(--red-bg); border-color: rgba(244,63,94,0.4); color: #FDA4AF; }
+    .pill.amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #FCD34D; }
+    .pill.blue { background: var(--blue-bg); border-color: rgba(56,189,248,0.4); color: #7DD3FC; }
+
+    .shock-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 14px; margin-bottom: 20px;
+    }
+    .shock-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .main-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; margin-bottom: 20px; }
+    .triad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+
+    .field-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .input {
+      background: #070B12; border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 8px; font-family: var(--font-sans); font-size: 13px;
+    }
+    .input:focus { outline: none; border-color: var(--blue); }
+
+    canvas { width: 100%; height: 220px; display: block; border-radius: 8px; background: #05080E; border: 1px solid rgba(255,255,255,0.06); }
+
+    .audit-list { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; }
+    .audit-item { padding: 11px 13px; border-radius: 9px; background: #090D14; border: 1px solid var(--border); font-size: 12px; }
+    .audit-item.APPROVED { border-left: 3px solid var(--green); }
+    .audit-item.REJECTED, .audit-item.CIRCUIT_BREAKER, .audit-item.FLATTENED { border-left: 3px solid var(--red); }
+    .audit-item.AUTO_BANKED { border-left: 3px solid var(--blue); }
+
+    .pos-card {
+      padding: 12px; border-radius: 10px; background: #090D14; border: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+
+    @media (max-width: 1020px) {
+      .main-grid, .triad-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="crest">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="#38BDF8" stroke-width="1.8"/>
+            <path d="M8.5 12.5L11 15L15.5 9.5" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Aegis-Kernel</h1>
+          <div class="sub">90% Deterministic C++17 Stochastic Kernel / 10% Multi-Agent LLM Triad</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span class="pill green" id="kernelStatusPill">C++17 KERNEL: LOADING...</span>
+        <button class="btn" onclick="runBenchmark()">Run 10M-Path Benchmark</button>
+        <button class="btn btn-danger" onclick="resetAccount()">Reset Paper Account</button>
+      </div>
+    </header>
+
+    <!-- KPI Telemetry Strip -->
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">C++ Measured Throughput</div>
+        <div class="kpi-val" style="color: #6EE7B7;" id="kpiThroughput">-- M/s</div>
+        <div class="kpi-sub" id="kpiBenchMeta">Merton Jump-Diffusion (0 heap allocs)</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Paper Account Equity</div>
+        <div class="kpi-val" id="kpiEquity">$100,000.00</div>
+        <div class="kpi-sub" id="kpiPnlSub">Daily PnL: $0.00 (0.00% DD)</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">99% Tail Risk (CVaR-99)</div>
+        <div class="kpi-val" style="color: #7DD3FC;" id="kpiCvar">--%</div>
+        <div class="kpi-sub" id="kpiVarSub">VaR-99: --% | Stop Breach: --%</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Triad Shannon Entropy H(X)</div>
+        <div class="kpi-val" style="color: #FCD34D;" id="kpiEntropy">0.000 bits</div>
+        <div class="kpi-sub" id="kpiEntropySub">Agent Alignment Multiplier: 1.00x</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Daily Circuit Breaker</div>
+        <div class="kpi-val" id="kpiBreakerStatus" style="color: #6EE7B7;">ARMED</div>
+        <div class="kpi-sub">Hard Lock &amp; Flatten at 2.00% Daily DD</div>
+      </div>
+    </div>
+
+    <!-- 1-Click Historical Market Shock Replayer -->
+    <div class="card shock-bar">
+      <div>
+        <div style="font-size: 16px; font-weight: 700;">1-Click Historical Market Shock Replayer</div>
+        <div style="font-size: 12px; color: var(--text-dim);">
+          Test the full autonomous loop (News -> 3-Agent Triad -> 10M-path C++ Risk Gate -> Paper Execution) in seconds.
+        </div>
+      </div>
+      <div class="shock-buttons">
+        <button class="btn btn-emerald" onclick="replayShock('cpi_inflation_shock', 0)">Shock 1: CPI Beat (Approve + 1.5R Bank)</button>
+        <button class="btn btn-danger" onclick="replayShock('crypto_flash_crash', 0)">Shock 2: Flash Crash (CVaR-99 Veto)</button>
+        <button class="btn btn-amber" onclick="replayShock('fed_emergency_cut', 0)">Shock 3: Carry Unwind (Entropy Conflict)</button>
+        <button class="btn btn-danger" onclick="replayShock('cpi_inflation_shock', 2.1)">Test 2.1% Drawdown Lock</button>
+      </div>
+    </div>
+
+    <!-- Live Custom Signal Evaluator -->
+    <div class="card" style="margin-bottom: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 15px; font-weight: 700;">Live Catalyst &amp; Technical Gate Evaluator</div>
+        <span class="pill blue" id="triadModePill">Mode: --</span>
+      </div>
+      <div class="field-row">
+        <select class="input" id="evalSymbol" style="width: 140px;">
+          <option value="EUR/USD">EUR/USD</option>
+          <option value="BTC/USD">BTC/USD</option>
+          <option value="XAU/USD">XAU/USD</option>
+          <option value="SPY">SPY</option>
+        </select>
+        <input class="input" id="evalHeadline" style="flex: 1; min-width: 260px;"
+          placeholder="Optional custom headline (or leave blank to fetch live Finnhub / market feed)..." />
+        <button class="btn btn-primary" id="evalBtn" onclick="evaluateLive()">Run Triad + 10M C++ Gate</button>
+      </div>
+    </div>
+
+    <!-- Main Telemetry Split -->
+    <div class="main-grid">
+      <!-- Left: Verdict Banner + 3-Agent Triad + Monte Carlo Distribution -->
+      <div style="display: flex; flex-direction: column; gap: 18px;">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 16px; font-weight: 700;" id="verdictTitle">Awaiting Signal Evaluation</div>
+              <div style="font-size: 12px; color: var(--text-dim); margin-top: 2px;" id="verdictHeadline">
+                Click any Historical Market Shock button above or run a Live Evaluation.
+              </div>
+            </div>
+            <span class="pill" id="verdictBadge">IDLE</span>
+          </div>
+
+          <div class="tray" style="margin-top: 12px; font-family: var(--font-mono); font-size: 12px;" id="verdictReasonBox">
+            Deterministic C++ math gate stands ready.
+          </div>
+
+          <!-- 3-Agent Triad Cards -->
+          <div class="triad-grid">
+            <div class="tray">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 700;">1. Macro Catalyst</span>
+                <span class="pill" id="agent1Bias">--</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-dim); margin-top: 6px;" id="agent1Reason">Waiting...</div>
+            </div>
+            <div class="tray">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 700;">2. Technical Structure</span>
+                <span class="pill" id="agent2Bias">--</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-dim); margin-top: 6px;" id="agent2Reason">Waiting...</div>
+            </div>
+            <div class="tray">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 700;">3. Adversarial Auditor</span>
+                <span class="pill" id="agent3Bias">--</span>
+              </div>
+              <div style="font-size: 11px; color: var(--text-dim); margin-top: 6px;" id="agent3Reason">Waiting...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div>
+              <div style="font-size: 15px; font-weight: 700;">Merton Jump-Diffusion Terminal Return Distribution</div>
+              <div style="font-size: 11px; color: var(--text-dim);">Real histogram output from 10,000,000 C++ simulated paths (Tail risk shaded crimson)</div>
+            </div>
+            <span class="pill blue" id="mcQuantilesPill">P05 / P50 / P95</span>
+          </div>
+          <canvas id="mcHistCanvas" width="720" height="220"></canvas>
+        </div>
+      </div>
+
+      <!-- Right: Open Positions, Equity Curve, Audit Log -->
+      <div style="display: flex; flex-direction: column; gap: 18px;">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div style="font-size: 15px; font-weight: 700;">Paper Execution &amp; 1.5R Auto-Bank</div>
+            <span class="pill" id="openPosCount">0 Open</span>
+          </div>
+          <div id="positionsBox" style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="tray" style="font-size: 12px; color: var(--text-muted);">No open paper positions yet.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size: 15px; font-weight: 700; margin-bottom: 10px;">Equity &amp; Drawdown Curve</div>
+          <canvas id="equityCanvas" width="520" height="170"></canvas>
+        </div>
+
+        <div class="card">
+          <div style="font-size: 15px; font-weight: 700; margin-bottom: 10px;">Deterministic Risk Gate Audit Log</div>
+          <div class="audit-list" id="auditLogList">
+            <div class="tray" style="font-size: 12px; color: var(--text-muted);">No gate verdicts recorded yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function init() {
+      const h = await fetch('/api/health').then(r => r.json());
+      const pill = document.getElementById('kernelStatusPill');
+      pill.textContent = `C++17 KERNEL: ONLINE (${h.kernel_lib})`;
+      await Promise.all([refreshAccount(), runBenchmark()]);
+    }
+
+    async function runBenchmark() {
+      document.getElementById('kpiThroughput').textContent = 'RUNNING...';
+      const mc = await fetch('/api/benchmark?num_paths=10000000').then(r => r.json());
+      renderMonteCarlo(mc);
+    }
+
+    function renderMonteCarlo(mc) {
+      const mps = (mc.paths_per_second / 1e6).toFixed(2);
+      document.getElementById('kpiThroughput').textContent = `${mps}M / sec`;
+      document.getElementById('kpiBenchMeta').textContent =
+        `${mc.paths_executed.toLocaleString()} paths in ${mc.elapsed_ms.toFixed(1)}ms (${mc.threads_used} threads)`;
+      document.getElementById('kpiCvar').textContent = `${mc.cvar_99_pct.toFixed(2)}%`;
+      document.getElementById('kpiVarSub').textContent =
+        `VaR-99: ${mc.var_99_pct.toFixed(2)}% | Stop Breach: ${(mc.stop_breach_prob * 100).toFixed(1)}%`;
+      document.getElementById('mcQuantilesPill').textContent =
+        `P05: ${mc.p05_price.toFixed(4)} | P50: ${mc.p50_price.toFixed(4)} | P95: ${mc.p95_price.toFixed(4)}`;
+
+      drawHistogram(mc.histogram_bins || []);
+    }
+
+    async function replayShock(scenarioId, priorLossPct) {
+      setBusy(true);
+      try {
+        const res = await fetch('/api/shocks/replay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario_id: scenarioId, simulate_prior_loss_pct: priorLossPct })
+        });
+        const data = await res.json();
+        renderPipelineResult(data);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function evaluateLive() {
+      setBusy(true);
+      try {
+        const symbol = document.getElementById('evalSymbol').value;
+        const headline = document.getElementById('evalHeadline').value.trim() || null;
+        const res = await fetch('/api/evaluate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol, headline })
+        });
+        const data = await res.json();
+        renderPipelineResult(data);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function refreshAccount() {
+      const acc = await fetch('/api/account').then(r => r.json());
+      renderAccount(acc);
+    }
+
+    async function resetAccount() {
+      const acc = await fetch('/api/account/reset', { method: 'POST' }).then(r => r.json());
+      renderAccount(acc);
+    }
+
+    async function simulateTp1Hit(posId, targetPrice) {
+      const res = await fetch('/api/account/tick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ position_id: posId, new_price: targetPrice })
+      }).then(r => r.json());
+      renderAccount(res.account_summary);
+    }
+
+    function setBusy(busy) {
+      document.querySelectorAll('.shock-buttons button, #evalBtn').forEach(b => b.disabled = busy);
+    }
+
+    function biasClass(bias) {
+      if (bias === 'LONG') return 'green';
+      if (bias === 'SHORT') return 'red';
+      return 'amber';
+    }
+
+    function renderPipelineResult(data) {
+      const v = data.verdict;
+      const t = data.triad;
+      document.getElementById('triadModePill').textContent = `Triad Mode: ${t.mode}`;
+      document.getElementById('verdictTitle').textContent = `${data.scenario_name} — ${data.symbol}`;
+      document.getElementById('verdictHeadline').textContent = `Headline: "${data.headline.headline}"`;
+
+      const badge = document.getElementById('verdictBadge');
+      if (v.approved) {
+        badge.className = 'pill green';
+        badge.textContent = `APPROVED • ${t.final_direction} ${v.lot_size} LOTS`;
+      } else {
+        badge.className = 'pill red';
+        badge.textContent = v.circuit_breaker_tripped ? 'CIRCUIT BREAKER VETO' : 'REJECTED BY KERNEL';
+      }
+      document.getElementById('verdictReasonBox').textContent = v.reason;
+
+      // Shannon Entropy KPI
+      document.getElementById('kpiEntropy').textContent = `${v.shannon_entropy.toFixed(3)} bits`;
+      document.getElementById('kpiEntropySub').textContent =
+        `Kelly: ${v.kelly_fraction_pct.toFixed(2)}% | Mult: ${v.entropy_multiplier.toFixed(2)}x | Eff Risk: ${v.effective_risk_pct.toFixed(2)}%`;
+
+      // Triad Agents
+      const a1 = t.macro_agent, a2 = t.technical_agent, a3 = t.adversarial_agent;
+      document.getElementById('agent1Bias').className = `pill ${biasClass(a1.directional_bias)}`;
+      document.getElementById('agent1Bias').textContent = `${a1.directional_bias} (${Math.round(a1.confidence*100)}%)`;
+      document.getElementById('agent1Reason').textContent = a1.reasoning;
+
+      document.getElementById('agent2Bias').className = `pill ${biasClass(a2.directional_bias)}`;
+      document.getElementById('agent2Bias').textContent = `${a2.directional_bias} (${Math.round(a2.confidence*100)}%)`;
+      document.getElementById('agent2Reason').textContent = a2.reasoning;
+
+      document.getElementById('agent3Bias').className = `pill ${biasClass(a3.directional_bias)}`;
+      document.getElementById('agent3Bias').textContent = `${a3.directional_bias} ${a3.veto_recommended ? '[WARN]' : '[OK]'}`;
+      document.getElementById('agent3Reason').textContent = a3.reasoning;
+
+      if (v.monte_carlo && v.monte_carlo.paths_executed > 0) {
+        renderMonteCarlo(v.monte_carlo);
+      }
+      renderAccount(data.account_summary);
+    }
+
+    function renderAccount(acc) {
+      document.getElementById('kpiEquity').textContent =
+        `$${acc.equity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const netPnl = acc.realized_daily_pnl + acc.unrealized_daily_pnl;
+      document.getElementById('kpiPnlSub').textContent =
+        `Daily PnL: ${netPnl >= 0 ? '+' : ''}$${netPnl.toFixed(2)} (${acc.daily_drawdown_pct.toFixed(2)}% DD)`;
+
+      const brk = document.getElementById('kpiBreakerStatus');
+      if (acc.circuit_breaker_locked || acc.daily_drawdown_pct >= acc.daily_max_loss_pct) {
+        brk.textContent = 'TRIPPED / LOCKED';
+        brk.style.color = '#F43F5E';
+      } else {
+        brk.textContent = 'ARMED';
+        brk.style.color = '#6EE7B7';
+      }
+
+      const openPos = acc.open_positions || [];
+      document.getElementById('openPosCount').textContent = `${openPos.length} Open`;
+      const posBox = document.getElementById('positionsBox');
+      posBox.innerHTML = openPos.length
+        ? openPos.map(p => `
+            <div class="pos-card">
+              <div>
+                <div style="font-weight: 700; font-size: 13px;">
+                  ${p.symbol} <span class="pill ${biasClass(p.direction)}">${p.direction} ${p.open_lots} lots</span>
+                  ${p.tp1_banked ? '<span class="pill blue">1.5R BANKED • BE LOCKED</span>' : ''}
+                </div>
+                <div style="font-size: 11px; color: var(--text-dim); font-family: var(--font-mono); margin-top: 4px;">
+                  Entry: ${p.entry_price} | SL: ${p.stop_loss} | 1.5R Bank: ${p.tp1_auto_bank_price} | Unrealized: ${p.unrealized_pnl >= 0 ? '+' : ''}$${p.unrealized_pnl.toFixed(2)}
+                </div>
+              </div>
+              ${!p.tp1_banked ? `<button class="btn btn-emerald" style="font-size: 11px; padding: 6px 10px;" onclick="simulateTp1Hit('${p.position_id}', ${p.tp1_auto_bank_price})">Simulate 1.5R Hit</button>` : ''}
+            </div>
+          `).join('')
+        : '<div class="tray" style="font-size: 12px; color: var(--text-muted);">No open paper positions yet.</div>';
+
+      const auditBox = document.getElementById('auditLogList');
+      const logs = acc.audit_log || [];
+      auditBox.innerHTML = logs.length
+        ? logs.map(e => `
+            <div class="audit-item ${e.status}">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <strong>${e.symbol} — ${e.scenario_name}</strong>
+                <span class="pill ${e.status === 'APPROVED' ? 'green' : (e.status === 'AUTO_BANKED' ? 'blue' : 'red')}">${e.status}</span>
+              </div>
+              <div style="color: var(--text-dim); font-family: var(--font-mono); font-size: 11px;">${e.reason}</div>
+            </div>
+          `).join('')
+        : '<div class="tray" style="font-size: 12px; color: var(--text-muted);">No gate verdicts recorded yet.</div>';
+
+      drawEquityCurve(acc.equity_curve || []);
+    }
+
+    function drawHistogram(bins) {
+      const canvas = document.getElementById('mcHistCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      if (!bins.length) return;
+
+      const maxVal = Math.max(...bins, 0.001);
+      const barW = (w - 40) / bins.length;
+      bins.forEach((v, i) => {
+        const barH = (v / maxVal) * (h - 40);
+        const x = 20 + i * barW;
+        const y = h - 22 - barH;
+        // Leftmost bins represent extreme negative tail (CVaR-99 zone)
+        ctx.fillStyle = i < 12 ? 'rgba(244, 63, 94, 0.85)' : (i < 16 ? 'rgba(245, 158, 11, 0.85)' : 'rgba(56, 189, 248, 0.82)');
+        ctx.fillRect(x + 1, y, Math.max(2, barW - 2), barH);
+      });
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '11px "JetBrains Mono"';
+      ctx.fillText('-50% Tail Loss (CVaR-99)', 20, h - 6);
+      ctx.fillText('0% Mean', w / 2 - 22, h - 6);
+      ctx.fillText('+50% Upside', w - 100, h - 6);
+    }
+
+    function drawEquityCurve(curve) {
+      const canvas = document.getElementById('equityCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      if (curve.length < 2) {
+        ctx.fillStyle = '#64748B';
+        ctx.font = '12px "JetBrains Mono"';
+        ctx.fillText('Run shock scenarios or 1.5R profit banking to plot equity curve...', 20, h / 2);
+        return;
+      }
+
+      const equities = curve.map(p => p.equity);
+      const minE = Math.min(...equities) * 0.999;
+      const maxE = Math.max(...equities) * 1.001;
+      const span = Math.max(1, maxE - minE);
+
+      ctx.strokeStyle = '#10B981';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      equities.forEach((eq, idx) => {
+        const x = 20 + (idx / (equities.length - 1)) * (w - 40);
+        const y = h - 20 - ((eq - minE) / span) * (h - 40);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    init();
+  </script>
+</body>
+</html>
