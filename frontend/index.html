@@ -633,7 +633,7 @@
       updateDaemonUI(d);
     }
 
-    async function postJsonWithTimeout(url, bodyObj, timeoutMs = 15000) {
+    async function postJsonWithTimeout(url, bodyObj, timeoutMs = 20000) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
@@ -655,7 +655,7 @@
     async function forceDaemonCycle() {
       setBusy(true);
       try {
-        const res = await postJsonWithTimeout('/api/daemon/cycle', {}, 15000);
+        const res = await postJsonWithTimeout('/api/daemon/cycle', {}, 20000);
         if (res.execution) renderPipelineResult(res.execution);
       } catch (err) {
         document.getElementById('verdictReasonBox').textContent = `Scan error: ${err.message}. Click Scan Live Market Now to retry.`;
@@ -676,7 +676,7 @@
         const data = await postJsonWithTimeout('/api/shocks/replay', {
           scenario_id: scenarioId,
           simulate_prior_loss_pct: priorLossPct,
-        }, 15000);
+        }, 20000);
         renderPipelineResult(data);
       } catch (err) {
         document.getElementById('verdictBadge').textContent = 'TIMEOUT / RETRY';
@@ -694,7 +694,7 @@
         const data = await postJsonWithTimeout('/api/evaluate', {
           symbol: selectedEvalSymbol,
           headline,
-        }, 15000);
+        }, 20000);
         renderPipelineResult(data);
       } catch (err) {
         document.getElementById('verdictBadge').textContent = 'TIMEOUT / RETRY';

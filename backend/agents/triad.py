@@ -35,7 +35,7 @@ class DeliberationTriad:
                 self._client = genai.Client(
                     api_key=settings.gemini_api_key,
                     http_options=types.HttpOptions(
-                        timeout=6000,
+                        timeout=12000,
                         retry_options=types.HttpRetryOptions(attempts=1),
                     ),
                 )
