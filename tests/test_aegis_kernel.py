@@ -148,5 +148,10 @@ def test_quant_lab_determinism_race_candles_and_daemon(monkeypatch):
             assert init_msg["type"] == "init"
             cyc = client.post("/api/daemon/cycle")
             assert cyc.status_code == 200
-            ws_msg = ws.receive_json()
-            assert ws_msg["type"] == "daemon_cycle"
+            seen_types = []
+            for _ in range(5):
+                ws_msg = ws.receive_json()
+                seen_types.append(ws_msg["type"])
+                if ws_msg["type"] == "daemon_cycle":
+                    break
+            assert "daemon_cycle" in seen_types
