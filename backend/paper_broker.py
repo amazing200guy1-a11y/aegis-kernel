@@ -131,14 +131,24 @@ class PaperBrokerEngine:
     async def forward_to_alpaca_paper(self, symbol: str, direction: str, lots: float) -> dict:
         if not (self.settings.alpaca_api_key and self.settings.alpaca_secret_key):
             return {"forwarded": False, "reason": "No Alpaca Paper credentials set; using local paper engine."}
-        alpaca_sym = symbol.replace("/", "")
-        qty = max(1, int(round(lots * 10)))
+        sym = symbol.upper().strip()
+        if sym in ("EUR/USD", "XAU/USD", "USD/JPY"):
+            return {"forwarded": False, "reason": f"{sym} handled on local Aegis Paper Engine."}
+        if sym == "BTC/USD":
+            alpaca_sym = "BTC/USD"
+            qty = str(round(max(0.001, lots * 0.01), 4))
+            tif = "gtc"
+        else:
+            alpaca_sym = sym.replace("/", "")
+            qty = str(max(1, int(round(lots * 10))))
+            tif = "day"
+
         payload = {
             "symbol": alpaca_sym,
-            "qty": str(qty),
+            "qty": qty,
             "side": "buy" if direction == "LONG" else "sell",
             "type": "market",
-            "time_in_force": "gtc",
+            "time_in_force": tif,
         }
         headers = {
             "APCA-API-KEY-ID": self.settings.alpaca_api_key,
