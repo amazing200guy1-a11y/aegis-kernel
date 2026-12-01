@@ -536,6 +536,16 @@
     let cachedCandleDec = 5;
     let ws = null;
     let quantLoadedOnce = false;
+    let daemonCycleSec = 15;
+    let daemonCountdown = 15;
+    let daemonEnabled = true;
+
+    setInterval(() => {
+      if (!daemonEnabled) return;
+      daemonCountdown = daemonCountdown > 1 ? daemonCountdown - 1 : daemonCycleSec;
+      const lbl = document.getElementById('daemonToggleLabel');
+      if (lbl) lbl.textContent = `DAEMON: LIVE (${daemonCountdown}s)`;
+    }, 1000);
 
     function switchView(view) {
       ['command', 'chart', 'portfolio', 'quant'].forEach(v => {
@@ -600,6 +610,7 @@
         const msg = JSON.parse(evt.data);
         if (msg.daemon) updateDaemonUI(msg.daemon);
         if (msg.type === 'daemon_cycle' && msg.execution) {
+          daemonCountdown = daemonCycleSec;
           renderPipelineResult(msg.execution);
         } else if (msg.type === 'account_tick' && msg.account_summary) {
           renderAccount(msg.account_summary);
@@ -618,10 +629,12 @@
 
     function updateDaemonUI(d) {
       if (!d) return;
+      daemonEnabled = !!d.enabled;
+      daemonCycleSec = d.cycle_interval_sec || 15;
       const btn = document.getElementById('daemonToggleBtn');
       const lbl = document.getElementById('daemonToggleLabel');
-      btn.classList.toggle('on', !!d.enabled);
-      lbl.textContent = d.enabled ? `DAEMON: LIVE (${d.cycle_interval_sec}s)` : 'DAEMON: PAUSED';
+      btn.classList.toggle('on', daemonEnabled);
+      lbl.textContent = daemonEnabled ? `DAEMON: LIVE (${daemonCountdown}s)` : 'DAEMON: PAUSED';
       document.getElementById('kpiDaemonSub').textContent = `Cycle #${d.cycle_count} (${d.last_symbol || 'EUR/USD'}) | Stops at 2.00% daily loss`;
     }
 

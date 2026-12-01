@@ -31,32 +31,18 @@ Judges rightly dismiss projects that bolt an LLM onto a trading script to output
 
 ## System Architecture
 
-```text
-  [ Finnhub Live News ] + [ Twelve Data 1H OHLCV / ATR / RSI ]
-                         │
-                         ▼ (Rust FNV-1a / Sub-ms Noise Triage & Rate Guard)
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │ AUTONOMOUS DAEMON & 3-AGENT DELIBERATION TRIAD (Gemini JSON Schema)  │
-  │   1. Macro Catalyst Analyst     → Extracts directional jump thesis   │
-  │   2. Technical Validator        → Maps Entry, Stop-Loss & 1.5R TP    │
-  │   3. Adversarial Risk Auditor   → Challenges liquidity & spread traps│
-  └──────────────────────┬───────────────────────────────────────────────┘
-                         │ Typed Consensus + Shannon Entropy H(X)
-                         ▼
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │ COMPILED C++17 RISK KERNEL (50M+ Paths/Sec • Zero Heap Alloc Loop)   │
-  │   • 10,000,000 Merton Jump-Diffusion stress paths (std::thread)      │
-  │   • CVaR-99 (Expected Shortfall) tail-risk veto                      │
-  │   • Fractional Kelly (c = 0.25) & exact institutional lot sizing     │
-  │   • Hard 2.0% Daily Max-Loss Circuit Breaker & force-flatten         │
-  └──────────────────────┬───────────────────────────────────────────────┘
-                         │
-           ┌─────────────┴─────────────┐
-     [ APPROVED ]               [ VETOED / LOCKED ]
-           │                           │
-           ▼                           ▼
-   Paper Broker / Alpaca       Blocked & Logged in Audit Stream
-   (Auto-Bank 50% @ 1.5R)      (Reason pushed live via WebSocket)
+```mermaid
+flowchart LR
+    A["Finnhub News + Twelve Data 1H OHLCV"] --> B["Sub-ms Rust / FastNewsTriage Filter"]
+    B --> C["Autonomous Daemon (15s Universe Loop)"]
+    C --> D["Agent 1: Macro Catalyst (Gemini 3.5)"]
+    C --> E["Agent 2: Chart Structure (ATR / RSI)"]
+    D --> F["Agent 3: Adversarial Risk Auditor"]
+    E --> F
+    F -->|"Typed Pydantic Regime Schema + Shannon Entropy H(X)"| G["C++17 Risk Kernel (60M+ Paths/Sec)"]
+    G -->|"10M Merton Jump-Diffusion + CVaR-99 + 2% Daily Lock"| H{"Deterministic Gate"}
+    H -->|"APPROVED"| I["Paper Broker + Alpaca API (Auto-Bank 50% @ 1.5R)"]
+    H -->|"VETOED / LOCKED"| J["Blocked & Logged via WebSocket"]
 ```
 
 ---
