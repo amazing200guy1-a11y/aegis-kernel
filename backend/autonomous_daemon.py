@@ -71,6 +71,7 @@ class AutonomousMarketDaemon:
         self.cursor: int = 0
         self.last_cycle_at: str = ""
         self.last_symbol: str = "EUR/USD"
+        self.last_execution: dict | None = None
         self._task: asyncio.Task | None = None
         self._tick_counter: int = 0
 
@@ -112,10 +113,12 @@ class AutonomousMarketDaemon:
             tech=tech,
             num_paths=min(self.settings.default_mc_paths, 2_000_000),
         )
+        exec_dict = result.model_dump()
+        self.last_execution = exec_dict
         payload = {
             "type": "daemon_cycle",
             "daemon": self.status(),
-            "execution": result.model_dump(),
+            "execution": exec_dict,
         }
         await self.ws_manager.broadcast(payload)
         return payload
@@ -142,8 +145,8 @@ class AutonomousMarketDaemon:
         )
 
     async def _run_loop(self) -> None:
-        # Brief initial delay so server startup completes cleanly, then fire cycle #1 immediately
-        await asyncio.sleep(1.0)
+        # Fire cycle #1 almost immediately so the dashboard is populated right on open
+        await asyncio.sleep(0.2)
         while True:
             try:
                 if self.enabled:

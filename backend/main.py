@@ -102,7 +102,7 @@ async def _execute_pipeline(
     if pos is not None:
         await broker.forward_to_alpaca_paper(symbol, pos.direction, pos.initial_lots)
 
-    return PipelineExecutionResponse(
+    resp = PipelineExecutionResponse(
         scenario_name=scenario_name,
         symbol=symbol,
         headline=headline,
@@ -112,6 +112,8 @@ async def _execute_pipeline(
         position=pos,
         account_summary=broker.summary(),
     )
+    daemon.last_execution = resp.model_dump()
+    return resp
 
 
 daemon = AutonomousMarketDaemon(
@@ -179,6 +181,7 @@ async def telemetry_websocket(websocket: WebSocket):
                 "type": "init",
                 "daemon": daemon.status(),
                 "account_summary": broker.summary(),
+                "last_execution": daemon.last_execution,
             }
         )
         while True:
@@ -203,6 +206,7 @@ async def health():
         "daily_max_loss_pct": settings.daily_max_loss_pct,
         "default_mc_paths": settings.default_mc_paths,
         "daemon": daemon.status(),
+        "last_execution": daemon.last_execution,
     }
 
 
