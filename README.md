@@ -63,6 +63,14 @@ $$\sigma_t^2 = \lambda \sigma_{t-1}^2 + (1 - \lambda) r_{t-1}^2, \quad \lambda =
 
 ---
 
+### 4-Screen Sculpted Titanium Workstation
+1. **Command & Risk Gate**: Autonomous Market Daemon (`12s` live universe scan loop over WebSocket `/ws/telemetry`), 3-Agent Deliberation Triad, Shannon Entropy gauge, Merton distribution histogram, and 1-Click Historical Market Shock Replayer.
+2. **Market Chart**: Interactive 1H OHLCV candlestick chart (`lightweight-charts`) with Entry, Stop-Loss, and 1.5R Auto-Bank price levels drawn directly on the chart.
+3. **Positions & Ledger**: Live paper account equity trajectory, 1.5R 50% auto-profit banking, breakeven SL shift, and immutable Risk Gate Audit Trail.
+4. **Quant Math Lab**: Live **C++17 vs Pure Python Hardware Speed Race** and **3x Seeded Determinism Proof** verifying zero floating-point drift across 1,000,000-path simulations.
+
+---
+
 ## Quick Start (1-Command Verification)
 
 ### Linux / macOS

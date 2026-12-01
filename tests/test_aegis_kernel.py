@@ -114,3 +114,37 @@ def test_end_to_end_fastapi_shocks_and_auto_banking():
     r4 = client.post("/api/evaluate", json={"symbol": "EUR/USD", "headline": "ECB signals steady policy path", "num_paths": 200000})
     assert r4.status_code == 200
     assert r4.json()["verdict"]["monte_carlo"]["paths_executed"] == 200000
+
+
+def test_quant_lab_determinism_race_candles_and_daemon():
+    with TestClient(app) as client:
+        # 1. Determinism Proof (3x seeded runs, zero drift)
+        det = client.get("/api/benchmark/determinism")
+        assert det.status_code == 200
+        det_json = det.json()
+        assert det_json["deterministic"] is True
+        assert det_json["max_cvar_drift"] == 0.0
+        assert len(det_json["runs"]) == 3
+
+        # 2. C++ vs Pure Python Hardware Race
+        race = client.get("/api/benchmark/race")
+        assert race.status_code == 200
+        race_json = race.json()
+        assert race_json["speedup_factor"] > 10.0
+
+        # 3. Candlestick endpoint
+        candles = client.get("/api/market/candles?symbol=EUR/USD&count=40")
+        assert candles.status_code == 200
+        assert len(candles.json()["candles"]) == 40
+
+        # 4. Daemon status, force cycle & WebSocket stream
+        st = client.get("/api/daemon/status")
+        assert st.status_code == 200 and st.json()["enabled"] is True
+
+        with client.websocket_connect("/ws/telemetry") as ws:
+            init_msg = ws.receive_json()
+            assert init_msg["type"] == "init"
+            cyc = client.post("/api/daemon/cycle")
+            assert cyc.status_code == 200
+            ws_msg = ws.receive_json()
+            assert ws_msg["type"] == "daemon_cycle"

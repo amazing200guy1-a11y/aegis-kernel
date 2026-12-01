@@ -3,302 +3,592 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aegis-Kernel | Deterministic C++ Risk &amp; Multi-Agent Execution Cockpit</title>
+  <title>Aegis-Kernel | Autonomous Risk &amp; Execution Workstation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #04070D;
-      --bg-card: linear-gradient(160deg, #1A2230 0%, #0E131D 100%);
-      --bg-tray: #090D14;
-      --border: rgba(200, 220, 240, 0.12);
-      --border-bright: rgba(200, 220, 240, 0.28);
+      --bg-secondary: #080C14;
+
+      /* Sculpted Gunmetal Titanium Stack (Matched to Omni Studio) */
+      --bg-gunmetal-top: #232C3B;
+      --bg-gunmetal-mid: #171E2A;
+      --bg-gunmetal-base: #0F131C;
+      --bg-tray: #0E131D;
+      --bg-tray-hover: #161D2B;
+
+      --border: rgba(200, 220, 240, 0.10);
+      --border-chamfer: rgba(200, 220, 240, 0.18);
+      --border-hover: rgba(200, 220, 240, 0.34);
+      --border-active: rgba(248, 250, 252, 0.52);
+
       --text: #F8FAFC;
-      --text-dim: #94A3B8;
+      --text-platinum: #E2E8F0;
+      --text-slate: #94A3B8;
       --text-muted: #64748B;
-      --green: #10B981;
-      --green-bg: rgba(16, 185, 129, 0.14);
-      --red: #F43F5E;
-      --red-bg: rgba(244, 63, 94, 0.14);
-      --amber: #F59E0B;
-      --amber-bg: rgba(245, 158, 11, 0.14);
-      --blue: #38BDF8;
-      --blue-bg: rgba(56, 189, 248, 0.14);
-      --font-sans: 'Outfit', system-ui, sans-serif;
+
+      --pill-bg: #1E2838;
+      --pill-border: rgba(200, 220, 240, 0.20);
+      --pill-text: #D8E8F8;
+
+      --ok-text: #6EE7B7;
+      --ok-border: rgba(110, 231, 183, 0.32);
+      --ok-bg: rgba(16, 185, 129, 0.10);
+
+      --err-text: #FDA4AF;
+      --err-border: rgba(253, 164, 175, 0.35);
+      --err-bg: rgba(225, 29, 72, 0.12);
+
+      --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'JetBrains Mono', monospace;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: radial-gradient(circle at 15% 0%, #101A2E 0%, var(--bg) 55%);
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      scrollbar-width: thin;
+      scrollbar-color: #2A3547 #080C14;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #080C14; }
+    ::-webkit-scrollbar-thumb { background: #2A3547; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3E4D66; }
+
+    html, body {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 50% -8%, rgba(35, 44, 59, 0.55) 0%, rgba(15, 19, 28, 0.22) 45%, transparent 75%),
+        linear-gradient(rgba(200, 220, 240, 0.014) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200, 220, 240, 0.014) 1px, transparent 1px);
+      background-size: 100% 100%, 48px 48px, 48px 48px;
       color: var(--text);
       font-family: var(--font-sans);
+      line-height: 1.55;
       min-height: 100vh;
-      line-height: 1.45;
     }
 
-    .container { max-width: 1380px; margin: 0 auto; padding: 20px 24px 48px; }
+    .container { max-width: 1320px; margin: 0 auto; padding: 24px 24px 64px; }
 
+    .titanium-card {
+      background: linear-gradient(180deg, var(--bg-gunmetal-top) 0%, var(--bg-gunmetal-mid) 52%, var(--bg-gunmetal-base) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 var(--border-chamfer);
+      transition: border-color var(--transition), transform var(--transition);
+    }
+
+    .recessed-tray {
+      background: var(--bg-tray);
+      border: 1px solid rgba(200, 220, 240, 0.08);
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Header */
     header {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 16px; padding-bottom: 18px;
-      border-bottom: 1px solid var(--border); margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 20px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+      flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .crest {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: linear-gradient(135deg, #1E293B, #0F172A);
-      border: 1px solid var(--border-bright);
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 4px 18px rgba(56, 189, 248, 0.15);
-    }
-    .brand h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
-    .brand .sub { font-size: 12px; color: var(--text-dim); font-family: var(--font-mono); }
 
-    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .brand-cluster { display: flex; align-items: center; gap: 14px; }
+
+    .shield-crest {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #273244 0%, #131924 100%);
+      border: 1px solid var(--border-chamfer);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, #FFFFFF 20%, #E2E8F0 65%, #94A3B8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+    .brand-sub { font-size: 11px; color: var(--text-slate); font-family: var(--font-mono); margin-top: 2px; }
+
+    .nav-tabs {
+      display: inline-flex;
+      background: var(--bg-tray);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 4px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .nav-tab {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-slate);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .nav-tab.active {
+      background: linear-gradient(180deg, #263144 0%, #171E2C 100%);
+      border-color: var(--border-chamfer);
+      color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--pill-text);
+    }
+    .status-pill.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .status-pill.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
 
     .btn {
-      background: #172030; color: var(--text); border: 1px solid var(--border);
-      padding: 9px 14px; border-radius: 9px; font-family: var(--font-sans);
-      font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.18s ease;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      border: 1px solid var(--border-chamfer);
+      background: linear-gradient(180deg, #202938 0%, #141A24 100%);
+      color: var(--text-platinum);
+      transition: all var(--transition);
     }
-    .btn:hover { border-color: var(--border-bright); background: #1F2B40; transform: translateY(-1px); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-    .btn-primary {
-      background: linear-gradient(135deg, #E2E8F0, #CBD5E1); color: #090D14; border: none;
+    .btn:hover:not(:disabled) { border-color: var(--border-hover); background: linear-gradient(180deg, #273244 0%, #1A2230 100%); transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: var(--radius-sm); }
+    .btn-platinum {
+      background: linear-gradient(180deg, #F8FAFC 0%, #CBD5E1 100%);
+      color: #090D14;
+      border: 1px solid #FFFFFF;
     }
-    .btn-primary:hover { background: #F8FAFC; }
-    .btn-danger { background: var(--red-bg); border-color: rgba(244,63,94,0.4); color: #FDA4AF; }
-    .btn-emerald { background: var(--green-bg); border-color: rgba(16,185,129,0.4); color: #6EE7B7; }
-    .btn-amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #FCD34D; }
+    .btn-platinum:hover:not(:disabled) { background: #FFFFFF; }
 
-    .card {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    /* Titanium Toggle */
+    .ti-toggle {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--bg-tray); border: 1px solid var(--border-chamfer);
+      color: var(--text-slate); font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      cursor: pointer; transition: all var(--transition);
     }
-    .tray {
-      background: var(--bg-tray); border: 1px solid rgba(200,220,240,0.08);
-      border-radius: 10px; padding: 12px;
+    .ti-toggle-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--text-muted); transition: all var(--transition);
     }
+    .ti-toggle.on { color: var(--ok-text); border-color: var(--ok-border); }
+    .ti-toggle.on .ti-toggle-dot { background: var(--ok-text); box-shadow: 0 0 8px rgba(110, 231, 183, 0.7); }
 
-    .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px; margin-bottom: 20px;
+    /* Custom Dark Titanium Dropdown */
+    .ti-select-wrap { position: relative; min-width: 150px; }
+    .ti-select-btn {
+      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--bg-tray); border: 1px solid var(--border-chamfer); color: var(--text);
+      padding: 9px 13px; border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: 13px; font-weight: 600;
+      cursor: pointer;
     }
-    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); font-weight: 600; }
-    .kpi-val { font-size: 24px; font-weight: 800; font-family: var(--font-mono); margin-top: 4px; }
+    .ti-select-menu {
+      position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40;
+      background: #101622; border: 1px solid var(--border-chamfer); border-radius: var(--radius-sm);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.8); display: none; overflow: hidden;
+    }
+    .ti-select-menu.open { display: block; }
+    .ti-option {
+      padding: 9px 12px; font-size: 13px; color: var(--text-platinum); cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .ti-option:hover, .ti-option.selected { background: #1E2838; color: #FFFFFF; }
+
+    .titanium-input {
+      background: var(--bg-tray);
+      border: 1px solid var(--border-chamfer);
+      color: var(--text);
+      padding: 9px 13px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 13px;
+    }
+    .titanium-input:focus { outline: none; border-color: var(--border-active); }
+
+    .panel-pad { padding: 20px; }
+    .field-label { font-size: 10px; font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-slate); }
+
+    /* Grids */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi-card { padding: 16px 18px; }
+    .kpi-val { font-size: 23px; font-weight: 800; font-family: var(--font-mono); margin-top: 4px; color: var(--text); }
     .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
 
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
-      border-radius: 999px; font-size: 11px; font-family: var(--font-mono); font-weight: 600;
-      border: 1px solid var(--border); background: #131B29; color: var(--text-dim);
-    }
-    .pill.green { background: var(--green-bg); border-color: rgba(16,185,129,0.4); color: #6EE7B7; }
-    .pill.red { background: var(--red-bg); border-color: rgba(244,63,94,0.4); color: #FDA4AF; }
-    .pill.amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #FCD34D; }
-    .pill.blue { background: var(--blue-bg); border-color: rgba(56,189,248,0.4); color: #7DD3FC; }
+    .studio-split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; margin-bottom: 20px; }
+    .triad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
 
-    .shock-bar {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 14px; margin-bottom: 20px;
-    }
-    .shock-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+    canvas { width: 100%; display: block; border-radius: var(--radius-md); background: #070B12; border: 1px solid rgba(200, 220, 240, 0.07); }
 
-    .main-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; margin-bottom: 20px; }
-    .triad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+    .audit-list { display: flex; flex-direction: column; gap: 10px; max-height: 430px; overflow-y: auto; }
+    .audit-item { padding: 12px 14px; border-radius: var(--radius-md); background: var(--bg-tray); border: 1px solid var(--border); font-size: 12px; }
+    .audit-item.APPROVED { border-left: 3px solid var(--ok-text); }
+    .audit-item.REJECTED, .audit-item.CIRCUIT_BREAKER, .audit-item.FLATTENED { border-left: 3px solid var(--err-text); }
+    .audit-item.AUTO_BANKED { border-left: 3px solid var(--text-platinum); }
 
-    .field-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-    .input {
-      background: #070B12; border: 1px solid var(--border); color: var(--text);
-      padding: 10px 12px; border-radius: 8px; font-family: var(--font-sans); font-size: 13px;
-    }
-    .input:focus { outline: none; border-color: var(--blue); }
-
-    canvas { width: 100%; height: 220px; display: block; border-radius: 8px; background: #05080E; border: 1px solid rgba(255,255,255,0.06); }
-
-    .audit-list { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; }
-    .audit-item { padding: 11px 13px; border-radius: 9px; background: #090D14; border: 1px solid var(--border); font-size: 12px; }
-    .audit-item.APPROVED { border-left: 3px solid var(--green); }
-    .audit-item.REJECTED, .audit-item.CIRCUIT_BREAKER, .audit-item.FLATTENED { border-left: 3px solid var(--red); }
-    .audit-item.AUTO_BANKED { border-left: 3px solid var(--blue); }
-
-    .pos-card {
-      padding: 12px; border-radius: 10px; background: #090D14; border: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-    }
-
-    @media (max-width: 1020px) {
-      .main-grid, .triad-grid { grid-template-columns: 1fr; }
+    @media (max-width: 980px) {
+      .studio-split, .triad-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
-<body>
+<body onclick="closeAllDropdowns()">
   <div class="container">
+    <!-- Top Titanium Workstation Header -->
     <header>
-      <div class="brand">
-        <div class="crest">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="#38BDF8" stroke-width="1.8"/>
-            <path d="M8.5 12.5L11 15L15.5 9.5" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <div class="brand-cluster">
+        <div class="shield-crest" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.8V11.6C4.5 16.55 7.7 21.05 12 22.5C16.3 21.05 19.5 16.55 19.5 11.6V5.8L12 2.5Z" stroke="#E2E8F0" stroke-width="1.6"/>
+            <path d="M9.5 12.2L11.3 14L15 9.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <div>
-          <h1>Aegis-Kernel</h1>
-          <div class="sub">90% Deterministic C++17 Stochastic Kernel / 10% Multi-Agent LLM Triad</div>
+          <div class="brand-title">Aegis-Kernel</div>
+          <div class="brand-sub">90% Deterministic C++17 Stochastic Engine / 10% Multi-Agent Triad</div>
         </div>
+      </div>
+
+      <div class="nav-tabs">
+        <button class="nav-tab active" id="tabCommand" onclick="switchView('command')">Command &amp; Risk Gate</button>
+        <button class="nav-tab" id="tabChart" onclick="switchView('chart')">Market Chart</button>
+        <button class="nav-tab" id="tabPortfolio" onclick="switchView('portfolio')">Positions &amp; Ledger</button>
+        <button class="nav-tab" id="tabQuant" onclick="switchView('quant')">Quant Math Lab</button>
       </div>
 
       <div class="header-actions">
-        <span class="pill green" id="kernelStatusPill">C++17 KERNEL: LOADING...</span>
-        <button class="btn" onclick="runBenchmark()">Run 10M-Path Benchmark</button>
-        <button class="btn btn-danger" onclick="resetAccount()">Reset Paper Account</button>
+        <button type="button" class="ti-toggle on" id="daemonToggleBtn" onclick="toggleDaemon()" title="Trading does not wait: scans market universe automatically every 12s">
+          <span class="ti-toggle-dot"></span>
+          <span id="daemonToggleLabel">DAEMON: LIVE</span>
+        </button>
+        <span class="status-pill ok" id="wsStatusPill">WS: CONNECTING</span>
       </div>
     </header>
 
-    <!-- KPI Telemetry Strip -->
+    <!-- Persistent KPI Strip -->
     <div class="kpi-grid">
-      <div class="card">
-        <div class="kpi-label">C++ Measured Throughput</div>
-        <div class="kpi-val" style="color: #6EE7B7;" id="kpiThroughput">-- M/s</div>
+      <div class="titanium-card kpi-card">
+        <div class="field-label">C++17 Measured Throughput</div>
+        <div class="kpi-val" id="kpiThroughput">-- M/sec</div>
         <div class="kpi-sub" id="kpiBenchMeta">Merton Jump-Diffusion (0 heap allocs)</div>
       </div>
-      <div class="card">
-        <div class="kpi-label">Paper Account Equity</div>
+      <div class="titanium-card kpi-card">
+        <div class="field-label">Paper Account Equity</div>
         <div class="kpi-val" id="kpiEquity">$100,000.00</div>
         <div class="kpi-sub" id="kpiPnlSub">Daily PnL: $0.00 (0.00% DD)</div>
       </div>
-      <div class="card">
-        <div class="kpi-label">99% Tail Risk (CVaR-99)</div>
-        <div class="kpi-val" style="color: #7DD3FC;" id="kpiCvar">--%</div>
-        <div class="kpi-sub" id="kpiVarSub">VaR-99: --% | Stop Breach: --%</div>
+      <div class="titanium-card kpi-card">
+        <div class="field-label">99% Tail Risk (CVaR-99)</div>
+        <div class="kpi-val" id="kpiCvar">--%</div>
+        <div class="kpi-sub" id="kpiVarSub">VaR-99: --% | Breach Prob: --%</div>
       </div>
-      <div class="card">
-        <div class="kpi-label">Triad Shannon Entropy H(X)</div>
-        <div class="kpi-val" style="color: #FCD34D;" id="kpiEntropy">0.000 bits</div>
-        <div class="kpi-sub" id="kpiEntropySub">Agent Alignment Multiplier: 1.00x</div>
+      <div class="titanium-card kpi-card">
+        <div class="field-label">Shannon Entropy H(X)</div>
+        <div class="kpi-val" id="kpiEntropy">0.000 bits</div>
+        <div class="kpi-sub" id="kpiEntropySub">Kelly Risk: --% | Mult: 1.00x</div>
       </div>
-      <div class="card">
-        <div class="kpi-label">Daily Circuit Breaker</div>
-        <div class="kpi-val" id="kpiBreakerStatus" style="color: #6EE7B7;">ARMED</div>
-        <div class="kpi-sub">Hard Lock &amp; Flatten at 2.00% Daily DD</div>
+      <div class="titanium-card kpi-card">
+        <div class="field-label">Daily Circuit Breaker</div>
+        <div class="kpi-val" id="kpiBreakerStatus" style="color: var(--ok-text);">ARMED</div>
+        <div class="kpi-sub" id="kpiDaemonSub">Cycle #0 | Hard Lock @ 2.00% DD</div>
       </div>
     </div>
 
-    <!-- 1-Click Historical Market Shock Replayer -->
-    <div class="card shock-bar">
-      <div>
-        <div style="font-size: 16px; font-weight: 700;">1-Click Historical Market Shock Replayer</div>
-        <div style="font-size: 12px; color: var(--text-dim);">
-          Test the full autonomous loop (News -> 3-Agent Triad -> 10M-path C++ Risk Gate -> Paper Execution) in seconds.
+    <!-- SCREEN 1: COMMAND & RISK GATE -->
+    <div id="viewCommand">
+      <!-- Autonomous Daemon + Shock Replay Strip -->
+      <div class="titanium-card panel-pad" style="margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+          <div>
+            <div style="font-size: 16px; font-weight: 700;">1-Click Historical Market Shock Replayer &amp; Live Daemon</div>
+            <div style="font-size: 12px; color: var(--text-slate);">
+              The autonomous daemon runs continuously in the background. Use these deterministic shocks for instant stress-testing.
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-sm btn-platinum" onclick="forceDaemonCycle()">Force Immediate Scan</button>
+            <button class="btn btn-sm" onclick="replayShock('cpi_inflation_shock', 0)">Shock 1: CPI Beat (Approve)</button>
+            <button class="btn btn-sm" onclick="replayShock('crypto_flash_crash', 0)">Shock 2: Flash Crash (CVaR Veto)</button>
+            <button class="btn btn-sm" onclick="replayShock('fed_emergency_cut', 0)">Shock 3: Carry Unwind (Entropy)</button>
+            <button class="btn btn-sm" onclick="replayShock('cpi_inflation_shock', 2.1)">Test 2.1% DD Lock</button>
+          </div>
         </div>
       </div>
-      <div class="shock-buttons">
-        <button class="btn btn-emerald" onclick="replayShock('cpi_inflation_shock', 0)">Shock 1: CPI Beat (Approve + 1.5R Bank)</button>
-        <button class="btn btn-danger" onclick="replayShock('crypto_flash_crash', 0)">Shock 2: Flash Crash (CVaR-99 Veto)</button>
-        <button class="btn btn-amber" onclick="replayShock('fed_emergency_cut', 0)">Shock 3: Carry Unwind (Entropy Conflict)</button>
-        <button class="btn btn-danger" onclick="replayShock('cpi_inflation_shock', 2.1)">Test 2.1% Drawdown Lock</button>
-      </div>
-    </div>
 
-    <!-- Live Custom Signal Evaluator -->
-    <div class="card" style="margin-bottom: 20px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div style="font-size: 15px; font-weight: 700;">Live Catalyst &amp; Technical Gate Evaluator</div>
-        <span class="pill blue" id="triadModePill">Mode: --</span>
+      <!-- Custom Catalyst Evaluator -->
+      <div class="titanium-card panel-pad" style="margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div style="font-size: 15px; font-weight: 700;">On-Demand Catalyst &amp; Technical Gate Override</div>
+          <span class="status-pill" id="triadModePill">Mode: Ready</span>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center;">
+          <div class="ti-select-wrap" onclick="event.stopPropagation()">
+            <button type="button" class="ti-select-btn" onclick="toggleDropdown('evalSymbolMenu')">
+              <span id="evalSymbolLabel">EUR/USD</span>
+              <span>&#9662;</span>
+            </button>
+            <div class="ti-select-menu" id="evalSymbolMenu">
+              <div class="ti-option selected" onclick="pickEvalSymbol('EUR/USD', this)">EUR/USD</div>
+              <div class="ti-option" onclick="pickEvalSymbol('BTC/USD', this)">BTC/USD</div>
+              <div class="ti-option" onclick="pickEvalSymbol('XAU/USD', this)">XAU/USD</div>
+              <div class="ti-option" onclick="pickEvalSymbol('SPY', this)">SPY</div>
+            </div>
+          </div>
+          <input class="titanium-input" id="evalHeadline" style="flex: 1; min-width: 240px;"
+            placeholder="Optional breaking headline (or leave blank to pull live Finnhub / market feed)..." />
+          <button class="btn btn-platinum" id="evalBtn" onclick="evaluateLive()">Execute Triad + 10M C++ Gate</button>
+        </div>
       </div>
-      <div class="field-row">
-        <select class="input" id="evalSymbol" style="width: 140px;">
-          <option value="EUR/USD">EUR/USD</option>
-          <option value="BTC/USD">BTC/USD</option>
-          <option value="XAU/USD">XAU/USD</option>
-          <option value="SPY">SPY</option>
-        </select>
-        <input class="input" id="evalHeadline" style="flex: 1; min-width: 260px;"
-          placeholder="Optional custom headline (or leave blank to fetch live Finnhub / market feed)..." />
-        <button class="btn btn-primary" id="evalBtn" onclick="evaluateLive()">Run Triad + 10M C++ Gate</button>
-      </div>
-    </div>
 
-    <!-- Main Telemetry Split -->
-    <div class="main-grid">
-      <!-- Left: Verdict Banner + 3-Agent Triad + Monte Carlo Distribution -->
-      <div style="display: flex; flex-direction: column; gap: 18px;">
-        <div class="card">
+      <div class="studio-split">
+        <!-- Left: Verdict + 3-Agent Triad -->
+        <div class="titanium-card panel-pad">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
             <div>
-              <div style="font-size: 16px; font-weight: 700;" id="verdictTitle">Awaiting Signal Evaluation</div>
-              <div style="font-size: 12px; color: var(--text-dim); margin-top: 2px;" id="verdictHeadline">
-                Click any Historical Market Shock button above or run a Live Evaluation.
+              <div style="font-size: 16px; font-weight: 700;" id="verdictTitle">Autonomous Execution Stream</div>
+              <div style="font-size: 12px; color: var(--text-slate); margin-top: 2px;" id="verdictHeadline">
+                Waiting for next live scan cycle or shock trigger...
               </div>
             </div>
-            <span class="pill" id="verdictBadge">IDLE</span>
+            <span class="status-pill" id="verdictBadge">STANDBY</span>
           </div>
 
-          <div class="tray" style="margin-top: 12px; font-family: var(--font-mono); font-size: 12px;" id="verdictReasonBox">
-            Deterministic C++ math gate stands ready.
+          <div class="recessed-tray" style="margin-top: 12px; padding: 12px; font-family: var(--font-mono); font-size: 12px;" id="verdictReasonBox">
+            Deterministic C++17 math gate armed.
           </div>
 
-          <!-- 3-Agent Triad Cards -->
           <div class="triad-grid">
-            <div class="tray">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="recessed-tray" style="padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
                 <span style="font-size: 12px; font-weight: 700;">1. Macro Catalyst</span>
-                <span class="pill" id="agent1Bias">--</span>
+                <span class="status-pill" id="agent1Bias">--</span>
               </div>
-              <div style="font-size: 11px; color: var(--text-dim); margin-top: 6px;" id="agent1Reason">Waiting...</div>
+              <div style="font-size: 11px; color: var(--text-slate); margin-top: 8px;" id="agent1Reason">Awaiting telemetry...</div>
             </div>
-            <div class="tray">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 12px; font-weight: 700;">2. Technical Structure</span>
-                <span class="pill" id="agent2Bias">--</span>
+            <div class="recessed-tray" style="padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                <span style="font-size: 12px; font-weight: 700;">2. Technical</span>
+                <span class="status-pill" id="agent2Bias">--</span>
               </div>
-              <div style="font-size: 11px; color: var(--text-dim); margin-top: 6px;" id="agent2Reason">Waiting...</div>
+              <div style="font-size: 11px; color: var(--text-slate); margin-top: 8px;" id="agent2Reason">Awaiting telemetry...</div>
             </div>
-            <div class="tray">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 12px; font-weight: 700;">3. Adversarial Auditor</span>
-                <span class="pill" id="agent3Bias">--</span>
+            <div class="recessed-tray" style="padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                <span style="font-size: 12px; font-weight: 700;">3. Risk Auditor</span>
+                <span class="status-pill" id="agent3Bias">--</span>
               </div>
-              <div style="font-size: 11px; color: var(--text-dim); margin-top: 6px;" id="agent3Reason">Waiting...</div>
+              <div style="font-size: 11px; color: var(--text-slate); margin-top: 8px;" id="agent3Reason">Awaiting telemetry...</div>
             </div>
           </div>
         </div>
 
-        <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <!-- Right: Merton Distribution Histogram -->
+        <div class="titanium-card panel-pad">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
             <div>
-              <div style="font-size: 15px; font-weight: 700;">Merton Jump-Diffusion Terminal Return Distribution</div>
-              <div style="font-size: 11px; color: var(--text-dim);">Real histogram output from 10,000,000 C++ simulated paths (Tail risk shaded crimson)</div>
+              <div style="font-size: 15px; font-weight: 700;">Merton Jump-Diffusion Distribution</div>
+              <div style="font-size: 11px; color: var(--text-slate);">Real-time tail probability density from C++ histogram</div>
             </div>
-            <span class="pill blue" id="mcQuantilesPill">P05 / P50 / P95</span>
+            <span class="status-pill" id="mcQuantilesPill">P05 / P50 / P95</span>
           </div>
-          <canvas id="mcHistCanvas" width="720" height="220"></canvas>
+          <canvas id="mcHistCanvas" width="560" height="230"></canvas>
         </div>
       </div>
+    </div>
 
-      <!-- Right: Open Positions, Equity Curve, Audit Log -->
-      <div style="display: flex; flex-direction: column; gap: 18px;">
-        <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <div style="font-size: 15px; font-weight: 700;">Paper Execution &amp; 1.5R Auto-Bank</div>
-            <span class="pill" id="openPosCount">0 Open</span>
+    <!-- SCREEN 2: MARKET CHART & LIQUIDITY -->
+    <div id="viewChart" style="display: none;">
+      <div class="titanium-card panel-pad">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <div>
+            <div style="font-size: 18px; font-weight: 700;">Market Structure &amp; Execution Overlay</div>
+            <div style="font-size: 12px; color: var(--text-slate);">
+              1H OHLCV candlesticks with deterministic Entry, Stop-Loss, and 1.5R Auto-Bank lines.
+            </div>
           </div>
-          <div id="positionsBox" style="display: flex; flex-direction: column; gap: 10px;">
-            <div class="tray" style="font-size: 12px; color: var(--text-muted);">No open paper positions yet.</div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-sm btn-platinum" onclick="loadChartSymbol('EUR/USD')">EUR/USD</button>
+            <button class="btn btn-sm" onclick="loadChartSymbol('BTC/USD')">BTC/USD</button>
+            <button class="btn btn-sm" onclick="loadChartSymbol('XAU/USD')">XAU/USD</button>
+            <button class="btn btn-sm" onclick="loadChartSymbol('SPY')">SPY</button>
           </div>
         </div>
 
-        <div class="card">
-          <div style="font-size: 15px; font-weight: 700; margin-bottom: 10px;">Equity &amp; Drawdown Curve</div>
-          <canvas id="equityCanvas" width="520" height="170"></canvas>
+        <div id="tvChartContainer" class="recessed-tray" style="height: 400px; width: 100%; overflow: hidden;"></div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 16px;">
+          <div class="recessed-tray" style="padding: 12px;">
+            <div class="field-label">Active Symbol</div>
+            <div style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; margin-top: 4px;" id="chartMetaSymbol">EUR/USD</div>
+          </div>
+          <div class="recessed-tray" style="padding: 12px;">
+            <div class="field-label">ATR (14)</div>
+            <div style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; margin-top: 4px;" id="chartMetaAtr">--</div>
+          </div>
+          <div class="recessed-tray" style="padding: 12px;">
+            <div class="field-label">RSI (14)</div>
+            <div style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; margin-top: 4px;" id="chartMetaRsi">--</div>
+          </div>
+          <div class="recessed-tray" style="padding: 12px;">
+            <div class="field-label">EWMA Annual Vol</div>
+            <div style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; margin-top: 4px;" id="chartMetaVol">--</div>
+          </div>
+          <div class="recessed-tray" style="padding: 12px;">
+            <div class="field-label">Liquidity Range</div>
+            <div style="font-family: var(--font-mono); font-size: 13px; font-weight: 700; margin-top: 4px;" id="chartMetaLiq">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: POSITIONS & AUDIT LEDGER -->
+    <div id="viewPortfolio" style="display: none;">
+      <div class="studio-split">
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          <div class="titanium-card panel-pad">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div>
+                <div style="font-size: 17px; font-weight: 700;">Open Paper Positions &amp; 1.5R Auto-Bank</div>
+                <div style="font-size: 12px; color: var(--text-slate);">Live ticks monitor 1.5R target to bank 50% and shift SL to breakeven.</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span class="status-pill" id="openPosCount">0 Open</span>
+                <button class="btn btn-sm" onclick="resetAccount()">Reset $100k</button>
+              </div>
+            </div>
+            <div id="positionsBox" style="display: flex; flex-direction: column; gap: 10px;">
+              <div class="recessed-tray" style="padding: 14px; font-size: 12px; color: var(--text-muted);">No open paper positions yet.</div>
+            </div>
+          </div>
+
+          <div class="titanium-card panel-pad">
+            <div style="font-size: 16px; font-weight: 700; margin-bottom: 10px;">Account Equity &amp; Drawdown Trajectory</div>
+            <canvas id="equityCanvas" width="600" height="200"></canvas>
+          </div>
         </div>
 
-        <div class="card">
-          <div style="font-size: 15px; font-weight: 700; margin-bottom: 10px;">Deterministic Risk Gate Audit Log</div>
+        <div class="titanium-card panel-pad">
+          <div style="font-size: 17px; font-weight: 700; margin-bottom: 12px;">Deterministic Risk Gate Audit Trail</div>
           <div class="audit-list" id="auditLogList">
-            <div class="tray" style="font-size: 12px; color: var(--text-muted);">No gate verdicts recorded yet.</div>
+            <div class="recessed-tray" style="padding: 14px; font-size: 12px; color: var(--text-muted);">No gate verdicts logged yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 4: QUANT MATH & SPEED LAB -->
+    <div id="viewQuant" style="display: none;">
+      <div class="studio-split">
+        <!-- Left: C++17 vs Python Live Hardware Race -->
+        <div class="titanium-card panel-pad">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 17px; font-weight: 700;">C++17 vs Pure Python Speed Race</div>
+              <div style="font-size: 12px; color: var(--text-slate);">Live CPU benchmark comparing 10M C++ paths vs 100K Python paths.</div>
+            </div>
+            <button class="btn btn-platinum btn-sm" id="raceBtn" onclick="runSpeedRace()">Run Live Hardware Race</button>
+          </div>
+
+          <div class="recessed-tray" style="padding: 14px; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+              <span>Compiled C++17 Kernel (-O3, Multi-Threaded)</span>
+              <strong style="font-family: var(--font-mono); color: var(--ok-text);" id="raceCppSpeed">-- M/sec</strong>
+            </div>
+            <div style="height: 10px; background: #070B12; border-radius: 99px; overflow: hidden;">
+              <div id="raceCppBar" style="height: 100%; width: 100%; background: linear-gradient(90deg, #94A3B8, #F8FAFC);"></div>
+            </div>
+            <div style="font-size: 11px; color: var(--text-slate); font-family: var(--font-mono); margin-top: 6px;" id="raceCppMeta">
+              Click Run Live Hardware Race to execute benchmark...
+            </div>
+          </div>
+
+          <div class="recessed-tray" style="padding: 14px; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+              <span>Standard Pure Python Loop</span>
+              <strong style="font-family: var(--font-mono); color: var(--text-slate);" id="racePySpeed">-- K/sec</strong>
+            </div>
+            <div style="height: 10px; background: #070B12; border-radius: 99px; overflow: hidden;">
+              <div id="racePyBar" style="height: 100%; width: 2%; background: #475569;"></div>
+            </div>
+            <div style="font-size: 11px; color: var(--text-slate); font-family: var(--font-mono); margin-top: 6px;" id="racePyMeta">
+              Baseline comparison
+            </div>
+          </div>
+
+          <div class="recessed-tray" style="padding: 14px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 13px; font-weight: 600;">Measured C++ Speedup Multiplier</span>
+            <span style="font-family: var(--font-mono); font-size: 20px; font-weight: 800; color: var(--ok-text);" id="raceMultiplier">--x</span>
+          </div>
+        </div>
+
+        <!-- Right: Determinism Proof & Mathematical Equations -->
+        <div class="titanium-card panel-pad">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 17px; font-weight: 700;">Determinism Proof (3x Seeded Run)</div>
+              <div style="font-size: 12px; color: var(--text-slate);">Executes 1,000,000 paths 3 times consecutively to verify 0.000000 drift.</div>
+            </div>
+            <button class="btn btn-sm" id="detBtn" onclick="runDeterminismProof()">Verify Determinism</button>
+          </div>
+
+          <div id="detResultBox" class="recessed-tray" style="padding: 14px; font-family: var(--font-mono); font-size: 12px; margin-bottom: 14px;">
+            Click Verify Determinism to execute 3 consecutive 1M-path verification runs.
+          </div>
+
+          <div class="recessed-tray" style="padding: 14px; font-size: 12px;">
+            <div class="field-label" style="margin-bottom: 8px;">Core Quantitative Equations (C++17)</div>
+            <div style="font-family: var(--font-mono); color: var(--text-platinum); line-height: 1.8;">
+              1. Merton SDE: dS = μS dt + σS dW + J S dN<br/>
+              2. CVaR-99 ES: E[ L | L >= VaR_0.99 ]<br/>
+              3. Entropy:    H(X) = -Σ P(x_i) log2 P(x_i)<br/>
+              4. Kelly (c):  f* = 0.25 * (p*b - q) / b<br/>
+              5. EWMA Vol:   σ_t² = 0.94 σ_{t-1}² + 0.06 r_{t-1}²
+            </div>
           </div>
         </div>
       </div>
@@ -306,42 +596,120 @@
   </div>
 
   <script>
+    let selectedEvalSymbol = 'EUR/USD';
+    let currentChartSymbol = 'EUR/USD';
+    let lastExecution = null;
+    let tvChart = null;
+    let tvSeries = null;
+    let priceLines = [];
+    let ws = null;
+
+    function switchView(view) {
+      ['command', 'chart', 'portfolio', 'quant'].forEach(v => {
+        const cap = v.charAt(0).toUpperCase() + v.slice(1);
+        document.getElementById('view' + cap).style.display = (v === view) ? 'block' : 'none';
+        document.getElementById('tab' + cap).classList.toggle('active', v === view);
+      });
+      if (view === 'chart') {
+        loadChartSymbol(currentChartSymbol);
+      } else if (view === 'portfolio') {
+        refreshAccount();
+      }
+    }
+
+    function toggleDropdown(id) {
+      const target = document.getElementById(id);
+      const isOpen = target.classList.contains('open');
+      closeAllDropdowns();
+      if (!isOpen) target.classList.add('open');
+    }
+
+    function closeAllDropdowns() {
+      document.querySelectorAll('.ti-select-menu.open').forEach(m => m.classList.remove('open'));
+    }
+
+    function pickEvalSymbol(sym, el) {
+      selectedEvalSymbol = sym;
+      document.getElementById('evalSymbolLabel').textContent = sym;
+      document.querySelectorAll('#evalSymbolMenu .ti-option').forEach(o => o.classList.remove('selected'));
+      el.classList.add('selected');
+      closeAllDropdowns();
+    }
+
     async function init() {
       const h = await fetch('/api/health').then(r => r.json());
-      const pill = document.getElementById('kernelStatusPill');
-      pill.textContent = `C++17 KERNEL: ONLINE (${h.kernel_lib})`;
+      updateDaemonUI(h.daemon);
+      connectWebSocket();
       await Promise.all([refreshAccount(), runBenchmark()]);
     }
 
-    async function runBenchmark() {
-      document.getElementById('kpiThroughput').textContent = 'RUNNING...';
-      const mc = await fetch('/api/benchmark?num_paths=10000000').then(r => r.json());
-      renderMonteCarlo(mc);
+    function connectWebSocket() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws/telemetry`);
+      const pill = document.getElementById('wsStatusPill');
+
+      ws.onopen = () => {
+        pill.className = 'status-pill ok';
+        pill.textContent = 'WS: STREAMING';
+      };
+
+      ws.onmessage = (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.daemon) updateDaemonUI(msg.daemon);
+        if (msg.type === 'daemon_cycle' && msg.execution) {
+          renderPipelineResult(msg.execution);
+        } else if (msg.type === 'account_tick' && msg.account_summary) {
+          renderAccount(msg.account_summary);
+        } else if (msg.type === 'init' && msg.account_summary) {
+          renderAccount(msg.account_summary);
+        }
+      };
+
+      ws.onclose = () => {
+        pill.className = 'status-pill err';
+        pill.textContent = 'WS: RECONNECTING';
+        setTimeout(connectWebSocket, 3000);
+      };
     }
 
-    function renderMonteCarlo(mc) {
-      const mps = (mc.paths_per_second / 1e6).toFixed(2);
-      document.getElementById('kpiThroughput').textContent = `${mps}M / sec`;
-      document.getElementById('kpiBenchMeta').textContent =
-        `${mc.paths_executed.toLocaleString()} paths in ${mc.elapsed_ms.toFixed(1)}ms (${mc.threads_used} threads)`;
-      document.getElementById('kpiCvar').textContent = `${mc.cvar_99_pct.toFixed(2)}%`;
-      document.getElementById('kpiVarSub').textContent =
-        `VaR-99: ${mc.var_99_pct.toFixed(2)}% | Stop Breach: ${(mc.stop_breach_prob * 100).toFixed(1)}%`;
-      document.getElementById('mcQuantilesPill').textContent =
-        `P05: ${mc.p05_price.toFixed(4)} | P50: ${mc.p50_price.toFixed(4)} | P95: ${mc.p95_price.toFixed(4)}`;
+    function updateDaemonUI(d) {
+      if (!d) return;
+      const btn = document.getElementById('daemonToggleBtn');
+      const lbl = document.getElementById('daemonToggleLabel');
+      btn.classList.toggle('on', !!d.enabled);
+      lbl.textContent = d.enabled ? `DAEMON: LIVE (${d.cycle_interval_sec}s)` : 'DAEMON: PAUSED';
+      document.getElementById('kpiDaemonSub').textContent = `Cycle #${d.cycle_count} (${d.last_symbol || 'EUR/USD'}) | Hard Lock @ 2.00% DD`;
+    }
 
-      drawHistogram(mc.histogram_bins || []);
+    async function toggleDaemon() {
+      const btn = document.getElementById('daemonToggleBtn');
+      const nextState = !btn.classList.contains('on');
+      const d = await fetch('/api/daemon/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: nextState })
+      }).then(r => r.json());
+      updateDaemonUI(d);
+    }
+
+    async function forceDaemonCycle() {
+      const res = await fetch('/api/daemon/cycle', { method: 'POST' }).then(r => r.json());
+      if (res.execution) renderPipelineResult(res.execution);
+    }
+
+    async function runBenchmark() {
+      const mc = await fetch('/api/benchmark?num_paths=10000000').then(r => r.json());
+      renderMonteCarlo(mc);
     }
 
     async function replayShock(scenarioId, priorLossPct) {
       setBusy(true);
       try {
-        const res = await fetch('/api/shocks/replay', {
+        const data = await fetch('/api/shocks/replay', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ scenario_id: scenarioId, simulate_prior_loss_pct: priorLossPct })
-        });
-        const data = await res.json();
+        }).then(r => r.json());
         renderPipelineResult(data);
       } finally {
         setBusy(false);
@@ -351,14 +719,12 @@
     async function evaluateLive() {
       setBusy(true);
       try {
-        const symbol = document.getElementById('evalSymbol').value;
         const headline = document.getElementById('evalHeadline').value.trim() || null;
-        const res = await fetch('/api/evaluate', {
+        const data = await fetch('/api/evaluate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ symbol, headline })
-        });
-        const data = await res.json();
+          body: JSON.stringify({ symbol: selectedEvalSymbol, headline })
+        }).then(r => r.json());
         renderPipelineResult(data);
       } finally {
         setBusy(false);
@@ -385,49 +751,61 @@
     }
 
     function setBusy(busy) {
-      document.querySelectorAll('.shock-buttons button, #evalBtn').forEach(b => b.disabled = busy);
+      document.querySelectorAll('#viewCommand button').forEach(b => b.disabled = busy);
     }
 
-    function biasClass(bias) {
-      if (bias === 'LONG') return 'green';
-      if (bias === 'SHORT') return 'red';
-      return 'amber';
+    function renderMonteCarlo(mc) {
+      const mps = (mc.paths_per_second / 1e6).toFixed(2);
+      document.getElementById('kpiThroughput').textContent = `${mps}M / sec`;
+      document.getElementById('kpiBenchMeta').textContent =
+        `${mc.paths_executed.toLocaleString()} paths in ${mc.elapsed_ms.toFixed(1)}ms (${mc.threads_used} threads)`;
+      document.getElementById('kpiCvar').textContent = `${mc.cvar_99_pct.toFixed(2)}%`;
+      document.getElementById('kpiVarSub').textContent =
+        `VaR-99: ${mc.var_99_pct.toFixed(2)}% | Breach Prob: ${(mc.stop_breach_prob * 100).toFixed(1)}%`;
+      document.getElementById('mcQuantilesPill').textContent =
+        `P05: ${mc.p05_price.toFixed(4)} | P50: ${mc.p50_price.toFixed(4)} | P95: ${mc.p95_price.toFixed(4)}`;
+      drawHistogram(mc.histogram_bins || []);
+    }
+
+    function biasPillClass(bias) {
+      if (bias === 'LONG') return 'status-pill ok';
+      if (bias === 'SHORT') return 'status-pill err';
+      return 'status-pill';
     }
 
     function renderPipelineResult(data) {
+      lastExecution = data;
       const v = data.verdict;
       const t = data.triad;
-      document.getElementById('triadModePill').textContent = `Triad Mode: ${t.mode}`;
+      document.getElementById('triadModePill').textContent = `Triad: ${t.mode}`;
       document.getElementById('verdictTitle').textContent = `${data.scenario_name} — ${data.symbol}`;
       document.getElementById('verdictHeadline').textContent = `Headline: "${data.headline.headline}"`;
 
       const badge = document.getElementById('verdictBadge');
       if (v.approved) {
-        badge.className = 'pill green';
+        badge.className = 'status-pill ok';
         badge.textContent = `APPROVED • ${t.final_direction} ${v.lot_size} LOTS`;
       } else {
-        badge.className = 'pill red';
+        badge.className = 'status-pill err';
         badge.textContent = v.circuit_breaker_tripped ? 'CIRCUIT BREAKER VETO' : 'REJECTED BY KERNEL';
       }
       document.getElementById('verdictReasonBox').textContent = v.reason;
 
-      // Shannon Entropy KPI
       document.getElementById('kpiEntropy').textContent = `${v.shannon_entropy.toFixed(3)} bits`;
       document.getElementById('kpiEntropySub').textContent =
         `Kelly: ${v.kelly_fraction_pct.toFixed(2)}% | Mult: ${v.entropy_multiplier.toFixed(2)}x | Eff Risk: ${v.effective_risk_pct.toFixed(2)}%`;
 
-      // Triad Agents
       const a1 = t.macro_agent, a2 = t.technical_agent, a3 = t.adversarial_agent;
-      document.getElementById('agent1Bias').className = `pill ${biasClass(a1.directional_bias)}`;
-      document.getElementById('agent1Bias').textContent = `${a1.directional_bias} (${Math.round(a1.confidence*100)}%)`;
+      document.getElementById('agent1Bias').className = biasPillClass(a1.directional_bias);
+      document.getElementById('agent1Bias').textContent = `${a1.directional_bias} ${Math.round(a1.confidence*100)}%`;
       document.getElementById('agent1Reason').textContent = a1.reasoning;
 
-      document.getElementById('agent2Bias').className = `pill ${biasClass(a2.directional_bias)}`;
-      document.getElementById('agent2Bias').textContent = `${a2.directional_bias} (${Math.round(a2.confidence*100)}%)`;
+      document.getElementById('agent2Bias').className = biasPillClass(a2.directional_bias);
+      document.getElementById('agent2Bias').textContent = `${a2.directional_bias} ${Math.round(a2.confidence*100)}%`;
       document.getElementById('agent2Reason').textContent = a2.reasoning;
 
-      document.getElementById('agent3Bias').className = `pill ${biasClass(a3.directional_bias)}`;
-      document.getElementById('agent3Bias').textContent = `${a3.directional_bias} ${a3.veto_recommended ? '[WARN]' : '[OK]'}`;
+      document.getElementById('agent3Bias').className = biasPillClass(a3.directional_bias);
+      document.getElementById('agent3Bias').textContent = `${a3.directional_bias} ${a3.veto_recommended ? 'WARN' : 'PASS'}`;
       document.getElementById('agent3Reason').textContent = a3.reasoning;
 
       if (v.monte_carlo && v.monte_carlo.paths_executed > 0) {
@@ -445,11 +823,11 @@
 
       const brk = document.getElementById('kpiBreakerStatus');
       if (acc.circuit_breaker_locked || acc.daily_drawdown_pct >= acc.daily_max_loss_pct) {
-        brk.textContent = 'TRIPPED / LOCKED';
-        brk.style.color = '#F43F5E';
+        brk.textContent = 'LOCKED';
+        brk.style.color = 'var(--err-text)';
       } else {
         brk.textContent = 'ARMED';
-        brk.style.color = '#6EE7B7';
+        brk.style.color = 'var(--ok-text)';
       }
 
       const openPos = acc.open_positions || [];
@@ -457,20 +835,20 @@
       const posBox = document.getElementById('positionsBox');
       posBox.innerHTML = openPos.length
         ? openPos.map(p => `
-            <div class="pos-card">
+            <div class="recessed-tray" style="padding: 13px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
               <div>
                 <div style="font-weight: 700; font-size: 13px;">
-                  ${p.symbol} <span class="pill ${biasClass(p.direction)}">${p.direction} ${p.open_lots} lots</span>
-                  ${p.tp1_banked ? '<span class="pill blue">1.5R BANKED • BE LOCKED</span>' : ''}
+                  ${p.symbol} <span class="${biasPillClass(p.direction)}">${p.direction} ${p.open_lots} lots</span>
+                  ${p.tp1_banked ? '<span class="status-pill ok">1.5R BANKED</span>' : ''}
                 </div>
-                <div style="font-size: 11px; color: var(--text-dim); font-family: var(--font-mono); margin-top: 4px;">
-                  Entry: ${p.entry_price} | SL: ${p.stop_loss} | 1.5R Bank: ${p.tp1_auto_bank_price} | Unrealized: ${p.unrealized_pnl >= 0 ? '+' : ''}$${p.unrealized_pnl.toFixed(2)}
+                <div style="font-size: 11px; color: var(--text-slate); font-family: var(--font-mono); margin-top: 5px;">
+                  Entry: ${p.entry_price} | Current: ${p.current_price} | SL: ${p.stop_loss} | 1.5R: ${p.tp1_auto_bank_price} | PnL: ${p.unrealized_pnl >= 0 ? '+' : ''}$${p.unrealized_pnl.toFixed(2)}
                 </div>
               </div>
-              ${!p.tp1_banked ? `<button class="btn btn-emerald" style="font-size: 11px; padding: 6px 10px;" onclick="simulateTp1Hit('${p.position_id}', ${p.tp1_auto_bank_price})">Simulate 1.5R Hit</button>` : ''}
+              ${!p.tp1_banked ? `<button class="btn btn-sm" onclick="simulateTp1Hit('${p.position_id}', ${p.tp1_auto_bank_price})">Simulate 1.5R Hit</button>` : ''}
             </div>
           `).join('')
-        : '<div class="tray" style="font-size: 12px; color: var(--text-muted);">No open paper positions yet.</div>';
+        : '<div class="recessed-tray" style="padding: 14px; font-size: 12px; color: var(--text-muted);">No open paper positions yet.</div>';
 
       const auditBox = document.getElementById('auditLogList');
       const logs = acc.audit_log || [];
@@ -479,14 +857,95 @@
             <div class="audit-item ${e.status}">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                 <strong>${e.symbol} — ${e.scenario_name}</strong>
-                <span class="pill ${e.status === 'APPROVED' ? 'green' : (e.status === 'AUTO_BANKED' ? 'blue' : 'red')}">${e.status}</span>
+                <span class="status-pill ${e.status === 'APPROVED' || e.status === 'AUTO_BANKED' ? 'ok' : 'err'}">${e.status}</span>
               </div>
-              <div style="color: var(--text-dim); font-family: var(--font-mono); font-size: 11px;">${e.reason}</div>
+              <div style="color: var(--text-slate); font-family: var(--font-mono); font-size: 11px;">${e.reason}</div>
             </div>
           `).join('')
-        : '<div class="tray" style="font-size: 12px; color: var(--text-muted);">No gate verdicts recorded yet.</div>';
+        : '<div class="recessed-tray" style="padding: 14px; font-size: 12px; color: var(--text-muted);">No gate verdicts logged yet.</div>';
 
       drawEquityCurve(acc.equity_curve || []);
+    }
+
+    async function loadChartSymbol(sym) {
+      currentChartSymbol = sym;
+      const data = await fetch(`/api/market/candles?symbol=${encodeURIComponent(sym)}`).then(r => r.json());
+      const tech = data.technical;
+      document.getElementById('chartMetaSymbol').textContent = data.symbol;
+      document.getElementById('chartMetaAtr').textContent = tech.atr_14.toFixed(4);
+      document.getElementById('chartMetaRsi').textContent = tech.rsi_14.toFixed(1);
+      document.getElementById('chartMetaVol').textContent = `${(tech.ewma_vol_annual * 100).toFixed(1)}%`;
+      document.getElementById('chartMetaLiq').textContent = `${tech.liquidity_low.toFixed(4)} - ${tech.liquidity_high.toFixed(4)}`;
+
+      const container = document.getElementById('tvChartContainer');
+      if (typeof LightweightCharts !== 'undefined') {
+        if (!tvChart) {
+          tvChart = LightweightCharts.createChart(container, {
+            width: container.clientWidth || 900,
+            height: 400,
+            layout: { background: { color: '#0E131D' }, textColor: '#94A3B8' },
+            grid: { vertLines: { color: 'rgba(200,220,240,0.05)' }, horzLines: { color: 'rgba(200,220,240,0.05)' } },
+            rightPriceScale: { borderColor: 'rgba(200,220,240,0.12)' },
+            timeScale: { borderColor: 'rgba(200,220,240,0.12)', timeVisible: true },
+          });
+          tvSeries = tvChart.addCandlestickSeries({
+            upColor: '#6EE7B7', downColor: '#FDA4AF',
+            borderUpColor: '#6EE7B7', borderDownColor: '#FDA4AF',
+            wickUpColor: '#6EE7B7', wickDownColor: '#FDA4AF',
+          });
+        }
+        tvSeries.setData(data.candles);
+        priceLines.forEach(pl => tvSeries.removePriceLine(pl));
+        priceLines = [];
+
+        if (lastExecution && lastExecution.symbol === sym && lastExecution.triad) {
+          const ta = lastExecution.triad.technical_agent;
+          priceLines.push(tvSeries.createPriceLine({ price: ta.entry_price, color: '#E2E8F0', lineWidth: 1, title: 'ENTRY' }));
+          priceLines.push(tvSeries.createPriceLine({ price: ta.stop_loss_price, color: '#FDA4AF', lineWidth: 1, lineStyle: 2, title: 'STOP LOSS' }));
+          if (lastExecution.verdict && lastExecution.verdict.tp1_auto_bank_price > 0) {
+            priceLines.push(tvSeries.createPriceLine({ price: lastExecution.verdict.tp1_auto_bank_price, color: '#6EE7B7', lineWidth: 1, lineStyle: 2, title: '1.5R AUTO-BANK' }));
+          }
+        }
+        tvChart.timeScale().fitContent();
+      } else {
+        container.innerHTML = `<div style="padding:20px;font-family:var(--font-mono);font-size:12px;">Candlestick stream ready (${data.candles.length} 1H bars loaded for ${sym}).</div>`;
+      }
+    }
+
+    async function runSpeedRace() {
+      const btn = document.getElementById('raceBtn');
+      btn.disabled = true;
+      btn.textContent = 'Racing...';
+      try {
+        const res = await fetch('/api/benchmark/race').then(r => r.json());
+        document.getElementById('raceCppSpeed').textContent = `${(res.cpp_paths_per_second / 1e6).toFixed(2)}M / sec`;
+        document.getElementById('raceCppMeta').textContent = `${res.cpp_paths.toLocaleString()} paths completed in ${res.cpp_elapsed_ms.toFixed(2)} ms`;
+        document.getElementById('racePySpeed').textContent = `${(res.python_paths_per_second / 1e3).toFixed(1)}K / sec`;
+        document.getElementById('racePyMeta').textContent = `${res.python_paths.toLocaleString()} paths completed in ${res.python_elapsed_ms.toFixed(2)} ms`;
+        const pyPct = Math.max(1.5, Math.min(100, (res.python_paths_per_second / res.cpp_paths_per_second) * 100));
+        document.getElementById('racePyBar').style.width = `${pyPct}%`;
+        document.getElementById('raceMultiplier').textContent = `${res.speedup_factor}x FASTER`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Live Hardware Race';
+      }
+    }
+
+    async function runDeterminismProof() {
+      const btn = document.getElementById('detBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/benchmark/determinism').then(r => r.json());
+        const rows = res.runs.map(r => `Run #${r.run}: VaR99=${r.var_99_pct.toFixed(4)}% | CVaR99=${r.cvar_99_pct.toFixed(4)}% | Breach=${(r.stop_breach_prob*100).toFixed(2)}% (${r.elapsed_ms.toFixed(1)}ms)`).join('<br/>');
+        document.getElementById('detResultBox').innerHTML = `
+          <div style="color: ${res.deterministic ? 'var(--ok-text)' : 'var(--err-text)'}; font-weight: 700; margin-bottom: 8px;">
+            ${res.deterministic ? 'DETERMINISM VERIFIED: 0.000000 DRIFT ACROSS 3x 1M-PATH RUNS' : 'DRIFT DETECTED'}
+          </div>
+          ${rows}
+        `;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function drawHistogram(bins) {
@@ -497,21 +956,20 @@
       if (!bins.length) return;
 
       const maxVal = Math.max(...bins, 0.001);
-      const barW = (w - 40) / bins.length;
+      const barW = (w - 36) / bins.length;
       bins.forEach((v, i) => {
-        const barH = (v / maxVal) * (h - 40);
-        const x = 20 + i * barW;
+        const barH = (v / maxVal) * (h - 42);
+        const x = 18 + i * barW;
         const y = h - 22 - barH;
-        // Leftmost bins represent extreme negative tail (CVaR-99 zone)
-        ctx.fillStyle = i < 12 ? 'rgba(244, 63, 94, 0.85)' : (i < 16 ? 'rgba(245, 158, 11, 0.85)' : 'rgba(56, 189, 248, 0.82)');
+        ctx.fillStyle = i < 12 ? 'rgba(253, 164, 175, 0.78)' : (i < 16 ? 'rgba(148, 163, 184, 0.72)' : 'rgba(226, 232, 240, 0.85)');
         ctx.fillRect(x + 1, y, Math.max(2, barW - 2), barH);
       });
 
       ctx.fillStyle = '#94A3B8';
-      ctx.font = '11px "JetBrains Mono"';
-      ctx.fillText('-50% Tail Loss (CVaR-99)', 20, h - 6);
-      ctx.fillText('0% Mean', w / 2 - 22, h - 6);
-      ctx.fillText('+50% Upside', w - 100, h - 6);
+      ctx.font = '10px "JetBrains Mono"';
+      ctx.fillText('-50% Tail (CVaR-99)', 18, h - 6);
+      ctx.fillText('0% Mean', w / 2 - 20, h - 6);
+      ctx.fillText('+50% Return', w - 92, h - 6);
     }
 
     function drawEquityCurve(curve) {
@@ -522,7 +980,7 @@
       if (curve.length < 2) {
         ctx.fillStyle = '#64748B';
         ctx.font = '12px "JetBrains Mono"';
-        ctx.fillText('Run shock scenarios or 1.5R profit banking to plot equity curve...', 20, h / 2);
+        ctx.fillText('Awaiting live executions or 1.5R auto-bank updates...', 20, h / 2);
         return;
       }
 
@@ -531,12 +989,12 @@
       const maxE = Math.max(...equities) * 1.001;
       const span = Math.max(1, maxE - minE);
 
-      ctx.strokeStyle = '#10B981';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       equities.forEach((eq, idx) => {
-        const x = 20 + (idx / (equities.length - 1)) * (w - 40);
-        const y = h - 20 - ((eq - minE) / span) * (h - 40);
+        const x = 18 + (idx / (equities.length - 1)) * (w - 36);
+        const y = h - 18 - ((eq - minE) / span) * (h - 36);
         if (idx === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });

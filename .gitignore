@@ -5,6 +5,8 @@ __pycache__/
 *.dll
 *.so
 *.dylib
+*.pdb
+*.lib
 !cpp_kernel/risk_kernel.dll
 .pytest_cache/
 .venv/
