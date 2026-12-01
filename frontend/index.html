@@ -633,9 +633,35 @@
       updateDaemonUI(d);
     }
 
+    async function postJsonWithTimeout(url, bodyObj, timeoutMs = 15000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj),
+          signal: ctrl.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`Server returned HTTP ${res.status}`);
+        }
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function forceDaemonCycle() {
-      const res = await fetch('/api/daemon/cycle', { method: 'POST' }).then(r => r.json());
-      if (res.execution) renderPipelineResult(res.execution);
+      setBusy(true);
+      try {
+        const res = await postJsonWithTimeout('/api/daemon/cycle', {}, 15000);
+        if (res.execution) renderPipelineResult(res.execution);
+      } catch (err) {
+        document.getElementById('verdictReasonBox').textContent = `Scan error: ${err.message}. Click Scan Live Market Now to retry.`;
+      } finally {
+        setBusy(false);
+      }
     }
 
     async function runBenchmark() {
@@ -645,13 +671,16 @@
 
     async function replayShock(scenarioId, priorLossPct) {
       setBusy(true);
+      document.getElementById('verdictBadge').textContent = 'RUNNING...';
       try {
-        const data = await fetch('/api/shocks/replay', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scenario_id: scenarioId, simulate_prior_loss_pct: priorLossPct })
-        }).then(r => r.json());
+        const data = await postJsonWithTimeout('/api/shocks/replay', {
+          scenario_id: scenarioId,
+          simulate_prior_loss_pct: priorLossPct,
+        }, 15000);
         renderPipelineResult(data);
+      } catch (err) {
+        document.getElementById('verdictBadge').textContent = 'TIMEOUT / RETRY';
+        document.getElementById('verdictReasonBox').textContent = `Error: ${err.message}. Restart server if using an older backend.`;
       } finally {
         setBusy(false);
       }
@@ -659,14 +688,17 @@
 
     async function evaluateLive() {
       setBusy(true);
+      document.getElementById('verdictBadge').textContent = 'DEBATING...';
       try {
         const headline = document.getElementById('evalHeadline').value.trim() || null;
-        const data = await fetch('/api/evaluate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ symbol: selectedEvalSymbol, headline })
-        }).then(r => r.json());
+        const data = await postJsonWithTimeout('/api/evaluate', {
+          symbol: selectedEvalSymbol,
+          headline,
+        }, 15000);
         renderPipelineResult(data);
+      } catch (err) {
+        document.getElementById('verdictBadge').textContent = 'TIMEOUT / RETRY';
+        document.getElementById('verdictReasonBox').textContent = `Error: ${err.message}. Restart server if using an older backend.`;
       } finally {
         setBusy(false);
       }

@@ -35,7 +35,8 @@ class DeliberationTriad:
                 self._client = genai.Client(
                     api_key=settings.gemini_api_key,
                     http_options=types.HttpOptions(
-                        retry_options=types.HttpRetryOptions(attempts=1)
+                        timeout=6000,
+                        retry_options=types.HttpRetryOptions(attempts=1),
                     ),
                 )
             except Exception:
@@ -156,8 +157,6 @@ class DeliberationTriad:
             self.settings.gemini_model,
             "gemini-3.5-flash-lite",
             "gemini-3.1-flash-lite",
-            "gemini-3.8-flash",
-            "gemini-3.6-flash",
         ]:
             if m and m not in candidates:
                 candidates.append(m)
