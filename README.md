@@ -2,6 +2,9 @@
 
 **Autonomous Multi-Agent Financial Decision Engine & C++17 Stochastic Risk Kernel**
 
+- **Live Deployment:** https://aegis-kernel-h4zk.onrender.com
+- **Source Code:** https://github.com/amazing200guy1-a11y/aegis-kernel
+
 Aegis-Kernel is a real-time, continuously running trading risk and execution workstation built specifically to solve the #1 failure mode of autonomous AI in finance: **unbounded risk and numerical hallucination**.
 
 Instead of letting an LLM guess position sizes or fire unchecked orders, Aegis-Kernel pairs a **3-Agent LLM Deliberation Triad** (for reading breaking news and market structure) with a compiled, multi-threaded **C++17 Stochastic Risk Kernel** that stress-tests **10,000,000+ market shock paths in under 200 milliseconds** before any trade can execute.
