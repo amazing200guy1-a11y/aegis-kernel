@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #04070D;
@@ -391,9 +392,9 @@
 
         <div class="recessed-tray" style="padding: 10px; position: relative;">
           <div id="candleHoverInfo" style="font-family: var(--font-mono); font-size: 11px; color: var(--text-slate); margin-bottom: 6px;">
-            Loading 1H candlesticks...
+            Loading TradingView 1H candlesticks...
           </div>
-          <canvas id="candleCanvas" width="1220" height="400"></canvas>
+          <div id="tvChartContainer" style="width: 100%; height: 420px;"></div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 16px;">
@@ -893,125 +894,99 @@
       document.getElementById('chartMetaVol').textContent = `${(tech.ewma_vol_annual * 100).toFixed(1)}%`;
       document.getElementById('chartMetaLiq').textContent = `${tech.liquidity_low.toFixed(cachedCandleDec)} - ${tech.liquidity_high.toFixed(cachedCandleDec)}`;
 
-      drawNativeCandles(-1);
+      renderTradingViewChart();
     }
 
-    function drawNativeCandles(hoverIdx) {
-      const canvas = document.getElementById('candleCanvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width, h = canvas.height;
-      ctx.fillStyle = '#090D14';
-      ctx.fillRect(0, 0, w, h);
+    let tvChart = null;
+    let tvCandleSeries = null;
+    let tvPriceLines = [];
 
-      if (!cachedCandles.length) return;
-      const padL = 16, padR = 88, padT = 20, padB = 28;
-      const plotW = w - padL - padR;
-      const plotH = h - padT - padB;
+    function renderTradingViewChart() {
+      const container = document.getElementById('tvChartContainer');
+      if (!container || !cachedCandles.length) return;
+      if (!window.LightweightCharts) {
+        document.getElementById('candleHoverInfo').textContent = 'TradingView CDN unavailable — refresh to retry.';
+        return;
+      }
 
-      let minP = Math.min(...cachedCandles.map(c => c.low));
-      let maxP = Math.max(...cachedCandles.map(c => c.high));
+      if (!tvChart) {
+        tvChart = window.LightweightCharts.createChart(container, {
+          width: container.clientWidth || 1100,
+          height: 420,
+          layout: {
+            background: { type: 'solid', color: '#090D14' },
+            textColor: '#94A3B8',
+            fontFamily: "'JetBrains Mono', monospace",
+            fontSize: 11,
+          },
+          grid: {
+            vertLines: { color: 'rgba(200, 220, 240, 0.05)' },
+            horzLines: { color: 'rgba(200, 220, 240, 0.05)' },
+          },
+          crosshair: { mode: 1 },
+          rightPriceScale: { borderColor: 'rgba(200, 220, 240, 0.14)' },
+          timeScale: { borderColor: 'rgba(200, 220, 240, 0.14)', timeVisible: true, secondsVisible: false },
+        });
 
-      let overlayLevels = [];
+        tvCandleSeries = tvChart.addCandlestickSeries({
+          upColor: '#10B981',
+          downColor: '#F43F5E',
+          borderUpColor: '#10B981',
+          borderDownColor: '#F43F5E',
+          wickUpColor: '#10B981',
+          wickDownColor: '#F43F5E',
+        });
+
+        tvChart.subscribeCrosshairMove((param) => {
+          const bar = (param && param.seriesData) ? param.seriesData.get(tvCandleSeries) : null;
+          const target = bar || cachedCandles[cachedCandles.length - 1];
+          if (!target) return;
+          const dtStr = new Date(target.time * 1000).toUTCString().slice(5, 22);
+          document.getElementById('candleHoverInfo').textContent =
+            `${currentChartSymbol} • ${dtStr} UTC | O: ${Number(target.open).toFixed(cachedCandleDec)} | H: ${Number(target.high).toFixed(cachedCandleDec)} | L: ${Number(target.low).toFixed(cachedCandleDec)} | C: ${Number(target.close).toFixed(cachedCandleDec)}`;
+        });
+
+        window.addEventListener('resize', () => {
+          if (tvChart && container.clientWidth > 0) {
+            tvChart.resize(container.clientWidth, 420);
+          }
+        });
+      } else if (container.clientWidth > 0) {
+        tvChart.resize(container.clientWidth, 420);
+      }
+
+      tvCandleSeries.applyOptions({
+        priceFormat: { type: 'price', precision: cachedCandleDec, minMove: cachedCandleDec === 5 ? 0.00001 : 0.01 },
+      });
+
+      const formatted = cachedCandles.map(c => ({
+        time: Number(c.time),
+        open: Number(c.open),
+        high: Number(c.high),
+        low: Number(c.low),
+        close: Number(c.close),
+      }));
+      tvCandleSeries.setData(formatted);
+      tvChart.timeScale().fitContent();
+
+      tvPriceLines.forEach(pl => tvCandleSeries.removePriceLine(pl));
+      tvPriceLines = [];
       if (lastExecution && lastExecution.symbol === currentChartSymbol && lastExecution.triad) {
         const ta = lastExecution.triad.technical_agent;
-        overlayLevels.push({ price: ta.entry_price, color: '#E2E8F0', label: 'ENTRY' });
-        overlayLevels.push({ price: ta.stop_loss_price, color: '#F43F5E', label: 'STOP LOSS' });
+        tvPriceLines.push(tvCandleSeries.createPriceLine({ price: ta.entry_price, color: '#E2E8F0', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' }));
+        tvPriceLines.push(tvCandleSeries.createPriceLine({ price: ta.stop_loss_price, color: '#F43F5E', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'STEALTH SL' }));
         if (lastExecution.verdict && lastExecution.verdict.tp1_auto_bank_price > 0) {
-          overlayLevels.push({ price: lastExecution.verdict.tp1_auto_bank_price, color: '#10B981', label: '1.5R BANK' });
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: lastExecution.verdict.tp1_auto_bank_price, color: '#10B981', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '1.5R BANK' }));
         }
-        overlayLevels.forEach(lv => {
-          minP = Math.min(minP, lv.price);
-          maxP = Math.max(maxP, lv.price);
-        });
       }
 
-      const margin = (maxP - minP) * 0.08 || 0.001;
-      minP -= margin;
-      maxP += margin;
-      const span = Math.max(1e-6, maxP - minP);
-      const toY = p => padT + plotH - ((p - minP) / span) * plotH;
-
-      // Grid lines & right price labels
-      ctx.font = '11px "JetBrains Mono"';
-      for (let g = 0; g <= 4; g++) {
-        const val = minP + (span * g) / 4;
-        const y = toY(val);
-        ctx.strokeStyle = 'rgba(200, 220, 240, 0.07)';
-        ctx.beginPath();
-        ctx.moveTo(padL, y);
-        ctx.lineTo(w - padR, y);
-        ctx.stroke();
-        ctx.fillStyle = '#94A3B8';
-        ctx.fillText(val.toFixed(cachedCandleDec), w - padR + 8, y + 4);
-      }
-
-      // Candlesticks (Green bullish / Red bearish)
-      const stepX = plotW / cachedCandles.length;
-      const bodyW = Math.max(4, Math.min(14, stepX * 0.62));
-      cachedCandles.forEach((c, i) => {
-        const cx = padL + i * stepX + stepX * 0.5;
-        const isBull = c.close >= c.open;
-        const col = isBull ? '#10B981' : '#F43F5E';
-
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(cx, toY(c.high));
-        ctx.lineTo(cx, toY(c.low));
-        ctx.stroke();
-
-        const yOpen = toY(c.open);
-        const yClose = toY(c.close);
-        const top = Math.min(yOpen, yClose);
-        const bodyH = Math.max(2, Math.abs(yClose - yOpen));
-        ctx.fillStyle = col;
-        ctx.fillRect(cx - bodyW / 2, top, bodyW, bodyH);
-      });
-
-      // Overlay Entry / Stop / 1.5R lines
-      ctx.setLineDash([5, 4]);
-      overlayLevels.forEach(lv => {
-        const y = toY(lv.price);
-        ctx.strokeStyle = lv.color;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(padL, y);
-        ctx.lineTo(w - padR, y);
-        ctx.stroke();
-
-        ctx.fillStyle = lv.color;
-        ctx.fillText(`${lv.label} ${lv.price.toFixed(cachedCandleDec)}`, padL + 8, y - 5);
-      });
-      ctx.setLineDash([]);
-
-      // Hover crosshair & bar readout
-      const idx = (hoverIdx >= 0 && hoverIdx < cachedCandles.length) ? hoverIdx : cachedCandles.length - 1;
-      const bar = cachedCandles[idx];
-      const dtStr = new Date(bar.time * 1000).toUTCString().slice(5, 22);
-      document.getElementById('candleHoverInfo').textContent =
-        `${currentChartSymbol} • ${dtStr} UTC | O: ${bar.open.toFixed(cachedCandleDec)} | H: ${bar.high.toFixed(cachedCandleDec)} | L: ${bar.low.toFixed(cachedCandleDec)} | C: ${bar.close.toFixed(cachedCandleDec)}`;
-
-      if (hoverIdx >= 0 && hoverIdx < cachedCandles.length) {
-        const hx = padL + idx * stepX + stepX * 0.5;
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-        ctx.beginPath();
-        ctx.moveTo(hx, padT);
-        ctx.lineTo(hx, h - padB);
-        ctx.stroke();
+      const lastBar = formatted[formatted.length - 1];
+      if (lastBar) {
+        const dtStr = new Date(lastBar.time * 1000).toUTCString().slice(5, 22);
+        document.getElementById('candleHoverInfo').textContent =
+          `${currentChartSymbol} • ${dtStr} UTC | O: ${lastBar.open.toFixed(cachedCandleDec)} | H: ${lastBar.high.toFixed(cachedCandleDec)} | L: ${lastBar.low.toFixed(cachedCandleDec)} | C: ${lastBar.close.toFixed(cachedCandleDec)}`;
       }
     }
-
-    document.getElementById('candleCanvas').addEventListener('mousemove', (evt) => {
-      if (!cachedCandles.length) return;
-      const canvas = evt.target;
-      const rect = canvas.getBoundingClientRect();
-      const x = ((evt.clientX - rect.left) / rect.width) * canvas.width;
-      const padL = 16, padR = 88;
-      const plotW = canvas.width - padL - padR;
-      const idx = Math.floor(((x - padL) / plotW) * cachedCandles.length);
-      drawNativeCandles(Math.max(0, Math.min(cachedCandles.length - 1, idx)));
-    });
 
     async function runSpeedRace() {
       const btn = document.getElementById('raceBtn');
