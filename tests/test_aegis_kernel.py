@@ -173,5 +173,6 @@ def test_virtual_stealth_stop_loss_triggers_locally(monkeypatch):
     closed = r_sl.json()["position"]
     assert closed["status"] == "CLOSED"
     assert closed["open_lots"] == 0.0
-    statuses = [e["status"] for e in r_sl.json()["account"]["audit_log"]]
+    summary = client.get("/api/account/summary").json()
+    statuses = [e["status"] for e in summary["audit_log"]]
     assert "STEALTH_SL_EXIT" in statuses
