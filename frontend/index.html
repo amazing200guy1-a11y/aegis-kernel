@@ -904,6 +904,7 @@
     function renderTradingViewChart() {
       const container = document.getElementById('tvChartContainer');
       if (!container || !cachedCandles.length) return;
+      if (container.clientWidth === 0) return;
       if (!window.LightweightCharts) {
         document.getElementById('candleHoverInfo').textContent = 'TradingView CDN unavailable — refresh to retry.';
         return;
@@ -911,7 +912,7 @@
 
       if (!tvChart) {
         tvChart = window.LightweightCharts.createChart(container, {
-          width: container.clientWidth || 1100,
+          width: container.clientWidth,
           height: 420,
           layout: {
             background: { type: 'solid', color: '#090D14' },
@@ -924,8 +925,18 @@
             horzLines: { color: 'rgba(200, 220, 240, 0.05)' },
           },
           crosshair: { mode: 1 },
-          rightPriceScale: { borderColor: 'rgba(200, 220, 240, 0.14)' },
-          timeScale: { borderColor: 'rgba(200, 220, 240, 0.14)', timeVisible: true, secondsVisible: false },
+          rightPriceScale: {
+            borderColor: 'rgba(200, 220, 240, 0.14)',
+            autoScale: true,
+            scaleMargins: { top: 0.14, bottom: 0.14 },
+          },
+          timeScale: {
+            borderColor: 'rgba(200, 220, 240, 0.14)',
+            timeVisible: true,
+            secondsVisible: false,
+            rightOffset: 3,
+            barSpacing: 14,
+          },
         });
 
         tvCandleSeries = tvChart.addCandlestickSeries({
@@ -959,15 +970,28 @@
         priceFormat: { type: 'price', precision: cachedCandleDec, minMove: cachedCandleDec === 5 ? 0.00001 : 0.01 },
       });
 
-      const formatted = cachedCandles.map(c => ({
-        time: Number(c.time),
-        open: Number(c.open),
-        high: Number(c.high),
-        low: Number(c.low),
-        close: Number(c.close),
-      }));
+      const seenTimes = new Set();
+      const formatted = cachedCandles
+        .map(c => ({
+          time: Number(c.time),
+          open: Number(c.open),
+          high: Number(c.high),
+          low: Number(c.low),
+          close: Number(c.close),
+        }))
+        .sort((a, b) => a.time - b.time)
+        .filter(c => {
+          if (seenTimes.has(c.time)) return false;
+          seenTimes.add(c.time);
+          return true;
+        });
       tvCandleSeries.setData(formatted);
-      tvChart.timeScale().fitContent();
+      requestAnimationFrame(() => {
+        if (tvChart && container.clientWidth > 0) {
+          tvChart.resize(container.clientWidth, 420);
+          tvChart.timeScale().fitContent();
+        }
+      });
 
       tvPriceLines.forEach(pl => tvCandleSeries.removePriceLine(pl));
       tvPriceLines = [];
