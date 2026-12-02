@@ -1,13 +1,22 @@
 # Aegis-Kernel
 
-**Autonomous Multi-Agent Financial Decision Engine & C++17 Stochastic Risk Kernel**
+> **A red-and-green candlestick chart is only the end product of the ecosystem—you cannot judge a market by its final exhaust.**
+>
+> **Autonomous Multi-Agent Financial Decision Engine & C++17 Risk Safety Brake**
 
 - **Live Deployment:** https://aegis-kernel-h4zk.onrender.com
 - **Source Code:** https://github.com/amazing200guy1-a11y/aegis-kernel
 
-Aegis-Kernel is a real-time, continuously running trading risk and execution workstation built specifically to solve the #1 failure mode of autonomous AI in finance: **unbounded risk and numerical hallucination**.
+## The Everyday Problem (In 10 Seconds)
+When breaking headlines hit, price moves before a human trader can even read two sentences. Most retail traders only know "Fed" or "NFP Friday"—deep multi-asset markets were never built for one human brain to process in real time.
 
-Instead of letting an LLM guess position sizes or fire unchecked orders, Aegis-Kernel pairs a **3-Agent LLM Deliberation Triad** (for reading breaking news and market structure) with a compiled, multi-threaded **C++17 Stochastic Risk Kernel** that stress-tests **10,000,000+ market shock paths in under 200 milliseconds** before any trade can execute.
+When traders try AI bots instead, they hit an even bigger danger: **AI hallucinations** that over-bet or fire unchecked trades, plus **visible broker stop-losses** that get hunted by sudden wicks.
+
+## What Aegis-Kernel Does
+**Aegis-Kernel puts an un-bypassable mathematical safety brake in front of AI trading:**
+1. **Reads Faster Than Any Human:** 3 specialized AI agents read live breaking news + technical market structure and score how much they disagree.
+2. **Stress-Tests Before Any Trade Executes:** Before a single order goes out, a compiled **C++17 Risk Kernel** simulates **10,000,000 crash paths in ~160ms** and enforces a hard `2.0%` daily drawdown lock.
+3. **Stealth Virtual Stop-Loss + 1.5R Auto-Bank:** Stop-losses stay **hidden locally inside Aegis-Kernel** (never broadcast as resting broker orders where stop-hunts target them), automatically banking 50% profit at `1.5R`.
 
 ---
 

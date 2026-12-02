@@ -155,3 +155,23 @@ def test_quant_lab_determinism_race_candles_and_daemon(monkeypatch):
                 if ws_msg["type"] == "daemon_cycle":
                     break
             assert "daemon_cycle" in seen_types
+
+
+def test_virtual_stealth_stop_loss_triggers_locally(monkeypatch):
+    monkeypatch.setattr(triad, "_client", None)
+    client = TestClient(app)
+    client.post("/api/account/reset")
+
+    r1 = client.post("/api/shocks/replay", json={"scenario_id": "cpi_inflation_shock", "num_paths": 200000})
+    assert r1.status_code == 200
+    pos = r1.json()["position"]
+    assert pos["virtual_stop_loss"] is True
+    assert pos["stop_mode"] == "STEALTH_LOCAL"
+
+    r_sl = client.post("/api/account/tick", json={"position_id": pos["position_id"], "new_price": pos["stop_loss"]})
+    assert r_sl.status_code == 200
+    closed = r_sl.json()["position"]
+    assert closed["status"] == "CLOSED"
+    assert closed["open_lots"] == 0.0
+    statuses = [e["status"] for e in r_sl.json()["account"]["audit_log"]]
+    assert "STEALTH_SL_EXIT" in statuses

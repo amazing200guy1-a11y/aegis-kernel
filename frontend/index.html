@@ -838,13 +838,17 @@
               <div>
                 <div style="font-weight: 700; font-size: 13px;">
                   ${p.symbol} <span class="${biasPillClass(p.direction)}">${p.direction} ${p.open_lots} lots</span>
+                  <span class="status-pill">STEALTH SL (HIDDEN)</span>
                   ${p.tp1_banked ? '<span class="status-pill ok">1.5R PROFIT BANKED</span>' : ''}
                 </div>
                 <div style="font-size: 11px; color: var(--text-slate); font-family: var(--font-mono); margin-top: 5px;">
-                  Entry: ${p.entry_price} | Now: ${p.current_price} | Stop: ${p.stop_loss} | Bank Target: ${p.tp1_auto_bank_price} | PnL: ${p.unrealized_pnl >= 0 ? '+' : ''}$${p.unrealized_pnl.toFixed(2)}
+                  Entry: ${p.entry_price} | Now: ${p.current_price} | Stealth Stop: ${p.stop_loss} | Bank Target: ${p.tp1_auto_bank_price} | PnL: ${p.unrealized_pnl >= 0 ? '+' : ''}$${p.unrealized_pnl.toFixed(2)}
                 </div>
               </div>
-              ${!p.tp1_banked ? `<button class="btn btn-sm" onclick="simulateTp1Hit('${p.position_id}', ${p.tp1_auto_bank_price})">Simulate 1.5R Profit Bank</button>` : ''}
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${!p.tp1_banked ? `<button class="btn btn-sm" onclick="simulateTp1Hit('${p.position_id}', ${p.tp1_auto_bank_price})">Simulate 1.5R Profit Bank</button>` : ''}
+                <button class="btn btn-sm" onclick="simulateTp1Hit('${p.position_id}', ${p.stop_loss})">Trigger Stealth SL</button>
+              </div>
             </div>
           `).join('')
         : '<div class="recessed-tray" style="padding: 14px; font-size: 12px; color: var(--text-muted);">No open trades right now — click "Test 1: Good Setup" on Live Command to open one.</div>';

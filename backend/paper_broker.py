@@ -117,6 +117,8 @@ class PaperBrokerEngine:
             entry_price=entry_price,
             current_price=entry_price,
             stop_loss=stop_loss,
+            virtual_stop_loss=True,
+            stop_mode="STEALTH_LOCAL",
             take_profit=take_profit,
             tp1_auto_bank_price=verdict.tp1_auto_bank_price,
             tp1_banked=False,
@@ -170,6 +172,38 @@ class PaperBrokerEngine:
             point_sz, pip_val = asset_pip_specs(pos.symbol)
             diff = (new_price - pos.entry_price) if pos.direction == "LONG" else (pos.entry_price - new_price)
             pips = diff / point_sz
+
+            # Check Virtual / Stealth Stop-Loss (held locally in kernel memory, hidden from broker orderbooks)
+            hit_sl = (
+                (pos.direction == "LONG" and new_price <= pos.stop_loss)
+                or (pos.direction == "SHORT" and new_price >= pos.stop_loss)
+            )
+            if pos.virtual_stop_loss and hit_sl:
+                exit_pnl = round((pips * pip_val) * pos.open_lots, 2)
+                pos.realized_pnl = round(pos.realized_pnl + exit_pnl, 2)
+                self.realized_daily_pnl = round(self.realized_daily_pnl + exit_pnl, 2)
+                self.balance = round(self.balance + exit_pnl, 2)
+                pos.open_lots = 0.0
+                pos.unrealized_pnl = 0.0
+                pos.status = "CLOSED"
+                self.audit_log.insert(
+                    0,
+                    AuditEvent(
+                        event_id=str(uuid.uuid4())[:8],
+                        timestamp=datetime.now(timezone.utc).isoformat(),
+                        symbol=pos.symbol,
+                        scenario_name="Stealth Virtual Stop-Loss",
+                        status="STEALTH_SL_EXIT",
+                        direction=pos.direction,
+                        lot_size=pos.initial_lots,
+                        cvar_99_pct=0.0,
+                        shannon_entropy=0.0,
+                        paths_per_second=0.0,
+                        reason=f"Stealth Virtual SL triggered locally at {new_price} (hidden from broker stop-hunting; realized ${exit_pnl:+.2f}).",
+                    ),
+                )
+                self._record_equity()
+                return pos
 
             # Check 1.5R auto-profit bank trigger (bank 50%, move SL to breakeven)
             hit_tp1 = (

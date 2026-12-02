@@ -106,6 +106,8 @@ class PaperPosition(BaseModel):
     entry_price: float
     current_price: float
     stop_loss: float
+    virtual_stop_loss: bool = True
+    stop_mode: str = "STEALTH_LOCAL"
     take_profit: float
     tp1_auto_bank_price: float
     tp1_banked: bool = False
@@ -121,7 +123,7 @@ class AuditEvent(BaseModel):
     timestamp: str
     symbol: str
     scenario_name: str
-    status: Literal["APPROVED", "REJECTED", "CIRCUIT_BREAKER", "AUTO_BANKED", "FLATTENED"]
+    status: Literal["APPROVED", "REJECTED", "CIRCUIT_BREAKER", "AUTO_BANKED", "FLATTENED", "STEALTH_SL_EXIT"]
     direction: str
     lot_size: float
     cvar_99_pct: float
