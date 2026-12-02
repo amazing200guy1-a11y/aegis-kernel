@@ -912,8 +912,7 @@
 
       if (!tvChart) {
         tvChart = window.LightweightCharts.createChart(container, {
-          width: container.clientWidth,
-          height: 420,
+          autoSize: true,
           layout: {
             background: { type: 'solid', color: '#090D14' },
             textColor: '#94A3B8',
@@ -928,14 +927,12 @@
           rightPriceScale: {
             borderColor: 'rgba(200, 220, 240, 0.14)',
             autoScale: true,
-            scaleMargins: { top: 0.14, bottom: 0.14 },
+            scaleMargins: { top: 0.12, bottom: 0.12 },
           },
           timeScale: {
             borderColor: 'rgba(200, 220, 240, 0.14)',
             timeVisible: true,
             secondsVisible: false,
-            rightOffset: 3,
-            barSpacing: 14,
           },
         });
 
@@ -986,15 +983,26 @@
           return true;
         });
       tvCandleSeries.setData(formatted);
-      requestAnimationFrame(() => {
-        if (tvChart && container.clientWidth > 0) {
-          tvChart.resize(container.clientWidth, 420);
-          tvChart.timeScale().fitContent();
-        }
-      });
+      tvChart.timeScale().fitContent();
 
       tvPriceLines.forEach(pl => tvCandleSeries.removePriceLine(pl));
       tvPriceLines = [];
+
+      // Auto-placed Autonomous Support, Resistance & Fibonacci Retracement Levels
+      if (formatted.length >= 5) {
+        const swingHigh = Math.max(...formatted.map(c => c.high));
+        const swingLow = Math.min(...formatted.map(c => c.low));
+        const span = swingHigh - swingLow;
+        if (span > 0) {
+          const fib618 = swingLow + span * 0.618;
+          const fib382 = swingLow + span * 0.382;
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: swingHigh, color: 'rgba(244, 63, 94, 0.55)', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'RESISTANCE' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: fib618, color: 'rgba(245, 158, 11, 0.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'FIB 61.8%' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: fib382, color: 'rgba(245, 158, 11, 0.40)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'FIB 38.2%' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: swingLow, color: 'rgba(16, 185, 129, 0.55)', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'SUPPORT' }));
+        }
+      }
+
       if (lastExecution && lastExecution.symbol === currentChartSymbol && lastExecution.triad) {
         const ta = lastExecution.triad.technical_agent;
         tvPriceLines.push(tvCandleSeries.createPriceLine({ price: ta.entry_price, color: '#E2E8F0', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' }));
