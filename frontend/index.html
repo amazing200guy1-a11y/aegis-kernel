@@ -379,12 +379,12 @@
           <div>
             <div style="font-size: 18px; font-weight: 700;">Live Price Chart &amp; Safety Levels <span class="status-pill ok" id="chartSourcePill" style="margin-left: 8px;">LOADING</span></div>
             <div style="font-size: 12px; color: var(--text-slate);">
-              Green = price rose | Red = price fell. Hover any candle to inspect exact Open / High / Low / Close prices.
+              White = bullish candle | Slate = bearish candle. Live structure boxes, swing zigzag &amp; news correlation update autonomously.
             </div>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;" id="chartSymbolButtons">
-            <span id="ghostStatusPill" class="status-pill" style="margin-right: 4px;">GHOST ANALYST · READY</span>
-            <button class="btn btn-sm" onclick="runGhostChartAnimation()" title="Watch the AI Ghost Trader spread, annotate, and zoom the chart">Ghost Trader Scan</button>
+            <span id="ghostStatusPill" class="status-pill" style="margin-right: 4px;">AI STRUCTURE · LIVE</span>
+            <button class="btn btn-sm" id="analyzeChartBtn" onclick="analyzeChartWithAI()">Analyze Live Structure</button>
             <button class="btn btn-sm btn-platinum" data-sym="EUR/USD" onclick="loadChartSymbol('EUR/USD')">EUR/USD</button>
             <button class="btn btn-sm" data-sym="BTC/USD" onclick="loadChartSymbol('BTC/USD')">BTC/USD</button>
             <button class="btn btn-sm" data-sym="XAU/USD" onclick="loadChartSymbol('XAU/USD')">XAU/USD</button>
@@ -396,9 +396,21 @@
           <div id="candleHoverInfo" style="font-family: var(--font-mono); font-size: 11px; color: var(--text-slate); margin-bottom: 6px;">
             Loading TradingView 1H candlesticks...
           </div>
-          <div style="position: relative; width: 100%; height: 420px;">
-            <div id="tvChartContainer" style="width: 100%; height: 420px;"></div>
+          <div style="position: relative; width: 100%; height: 430px;">
+            <div id="tvChartContainer" style="width: 100%; height: 430px;"></div>
             <div id="ghostZonesOverlay" style="position: absolute; top: 0; left: 0; right: 72px; bottom: 26px; pointer-events: none; overflow: hidden; z-index: 4;"></div>
+            <div id="aiChartBubble" style="
+              position: absolute; top: 12px; left: 12px; z-index: 6; max-width: 340px;
+              background: linear-gradient(180deg, rgba(30, 39, 54, 0.92) 0%, rgba(12, 16, 24, 0.94) 100%);
+              border: 1px solid rgba(200, 220, 240, 0.22);
+              border-radius: 12px; padding: 11px 13px;
+              box-shadow: 0 14px 32px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.12);
+              backdrop-filter: blur(8px); pointer-events: none;
+              font-size: 11px; color: var(--text-platinum);
+            ">
+              <div style="font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--text-slate); margin-bottom: 4px;">AUTONOMOUS CHART × NEWS CORRELATION</div>
+              <div id="aiBubbleBody" style="line-height: 1.45;">Syncing 1H structure with live headlines...</div>
+            </div>
           </div>
         </div>
 
@@ -892,6 +904,7 @@
       }
       cachedCandleDec = sym === 'EUR/USD' ? 5 : 2;
       cachedCandles = data.candles || [];
+      lastChartTech = tech;
 
       document.getElementById('chartMetaSymbol').textContent = data.symbol;
       document.getElementById('chartMetaAtr').textContent = tech.atr_14.toFixed(cachedCandleDec);
@@ -904,10 +917,77 @@
 
     let tvChart = null;
     let tvCandleSeries = null;
+    let tvZigzagSeries = null;
     let tvPriceLines = [];
     let activeGhostZones = [];
     let ghostRevealStage = 0;
     let ghostAnimTimer = null;
+    let lastChartTech = null;
+
+    function computePivotZigzag(bars) {
+      if (bars.length < 7) return [];
+      const pivots = [{ time: bars[0].time, value: bars[0].close }];
+      const win = 4;
+      for (let i = win; i < bars.length - win; i++) {
+        const isHigh = bars.slice(i - win, i + win + 1).every(b => bars[i].high >= b.high);
+        const isLow = bars.slice(i - win, i + win + 1).every(b => bars[i].low <= b.low);
+        if (isHigh) pivots.push({ time: bars[i].time, value: bars[i].high });
+        else if (isLow) pivots.push({ time: bars[i].time, value: bars[i].low });
+      }
+      const last = bars[bars.length - 1];
+      if (pivots[pivots.length - 1].time !== last.time) {
+        pivots.push({ time: last.time, value: last.close });
+      }
+      return pivots;
+    }
+
+    function updateChartTelemetryBubble(tech, formatted, evalResult) {
+      const body = document.getElementById('aiBubbleBody');
+      if (!body || !formatted.length) return;
+      const swingHigh = Math.max(...formatted.map(c => c.high));
+      const swingLow = Math.min(...formatted.map(c => c.low));
+      const cur = formatted[formatted.length - 1].close;
+      const fibPos = swingHigh > swingLow ? (((cur - swingLow) / (swingHigh - swingLow)) * 100).toFixed(1) : '50.0';
+      const rsiTxt = tech ? tech.rsi_14.toFixed(1) : '--';
+      const atrTxt = tech ? tech.atr_14.toFixed(cachedCandleDec) : '--';
+
+      let newsHtml = `<span style="color:var(--text-slate);">Click "Analyze Live Structure" to correlate with live Finnhub headlines &amp; C++ risk gate.</span>`;
+      if (evalResult && evalResult.symbol === currentChartSymbol && evalResult.triad) {
+        const macro = evalResult.triad.macro_agent;
+        const v = evalResult.verdict;
+        const badge = v.approved ? 'APPROVED' : 'VETOED';
+        newsHtml = `
+          <div style="margin-top:4px; padding-top:4px; border-top:1px solid rgba(200,220,240,0.12);">
+            <strong>Headline Regime:</strong> ${macro.regime_label} (${macro.bias})<br/>
+            <strong>Gate Verdict:</strong> ${badge} · CVaR99 ${v.monte_carlo.cvar_99_pct.toFixed(2)}% · H(X) ${v.shannon_entropy.toFixed(2)}
+          </div>
+        `;
+      }
+      body.innerHTML = `
+        <div><strong>${currentChartSymbol}</strong> @ ${cur.toFixed(cachedCandleDec)} (${fibPos}% of Swing Range)</div>
+        <div style="font-family:var(--font-mono); font-size:10px; color:var(--text-slate); margin-top:2px;">RSI-14: ${rsiTxt} · ATR-14: ${atrTxt} · Zones: 38.2%–61.8% Fib</div>
+        ${newsHtml}
+      `;
+    }
+
+    async function analyzeChartWithAI() {
+      const btn = document.getElementById('analyzeChartBtn');
+      const pill = document.getElementById('ghostStatusPill');
+      if (btn) { btn.disabled = true; btn.textContent = 'Analyzing...'; }
+      if (pill) pill.textContent = 'AI CORRELATING CHART × NEWS';
+      try {
+        const res = await fetch('/api/evaluate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: currentChartSymbol, num_paths: 1000000 }),
+        }).then(r => r.json());
+        lastExecution = res;
+        renderTradingViewChart();
+        updateChartTelemetryBubble(lastChartTech, cachedCandles, res);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Analyze Live Structure'; }
+      }
+    }
 
     function syncGhostZones() {
       const overlay = document.getElementById('ghostZonesOverlay');
@@ -1038,12 +1118,20 @@
         });
 
         tvCandleSeries = tvChart.addCandlestickSeries({
-          upColor: '#10B981',
-          downColor: '#F43F5E',
-          borderUpColor: '#10B981',
-          borderDownColor: '#F43F5E',
-          wickUpColor: '#10B981',
-          wickDownColor: '#F43F5E',
+          upColor: '#F8FAFC',
+          downColor: '#334155',
+          borderUpColor: '#F8FAFC',
+          borderDownColor: '#64748B',
+          wickUpColor: '#E2E8F0',
+          wickDownColor: '#64748B',
+        });
+
+        tvZigzagSeries = tvChart.addLineSeries({
+          color: 'rgba(200, 220, 240, 0.42)',
+          lineWidth: 1,
+          lineStyle: 0,
+          priceLineVisible: false,
+          lastValueVisible: false,
         });
 
         tvChart.subscribeCrosshairMove((param) => {
@@ -1086,12 +1174,15 @@
           return true;
         });
       tvCandleSeries.setData(formatted);
+      if (tvZigzagSeries) {
+        tvZigzagSeries.setData(computePivotZigzag(formatted));
+      }
       tvChart.timeScale().fitContent();
 
       tvPriceLines.forEach(pl => tvCandleSeries.removePriceLine(pl));
       tvPriceLines = [];
 
-      // Auto-placed Autonomous Support, Resistance & Fibonacci Retracement Boxes + Lines
+      // Monochrome Titanium Support, Resistance & Fibonacci Retracement Zones + Swing Lines
       activeGhostZones = [];
       if (formatted.length >= 5) {
         const swingHigh = Math.max(...formatted.map(c => c.high));
@@ -1103,25 +1194,27 @@
           const startIdx = Math.max(0, formatted.length - 42);
           const anchorTime = formatted[startIdx].time;
           activeGhostZones = [
-            { topPrice: swingHigh, botPrice: swingHigh - span * 0.12, startTime: anchorTime, bg: 'rgba(244, 63, 94, 0.08)', border: 'rgba(244, 63, 94, 0.50)', labelColor: '#FDA4AF', label: 'SUPPLY / RESISTANCE BOX' },
-            { topPrice: swingLow + span * 0.12, botPrice: swingLow, startTime: anchorTime, bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.50)', labelColor: '#6EE7B7', label: 'DEMAND / SUPPORT BOX' },
-            { topPrice: fib618, botPrice: fib382, startTime: anchorTime, bg: 'rgba(245, 158, 11, 0.065)', border: 'rgba(245, 158, 11, 0.45)', labelColor: '#FCD34D', label: 'GOLDEN FIB ZONE (38.2%–61.8%)' },
+            { topPrice: swingHigh, botPrice: swingHigh - span * 0.11, startTime: anchorTime, bg: 'rgba(248, 250, 252, 0.035)', border: 'rgba(226, 232, 240, 0.28)', labelColor: '#E2E8F0', label: 'SUPPLY ZONE' },
+            { topPrice: swingLow + span * 0.11, botPrice: swingLow, startTime: anchorTime, bg: 'rgba(148, 163, 184, 0.04)', border: 'rgba(148, 163, 184, 0.28)', labelColor: '#CBD5E1', label: 'DEMAND ZONE' },
+            { topPrice: fib618, botPrice: fib382, startTime: anchorTime, bg: 'rgba(200, 220, 240, 0.025)', border: 'rgba(200, 220, 240, 0.18)', labelColor: '#94A3B8', label: 'FIB EQUILIBRIUM (38.2–61.8%)' },
           ];
-          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: swingHigh, color: 'rgba(244, 63, 94, 0.55)', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'RESISTANCE' }));
-          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: fib618, color: 'rgba(245, 158, 11, 0.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'FIB 61.8%' }));
-          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: fib382, color: 'rgba(245, 158, 11, 0.40)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'FIB 38.2%' }));
-          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: swingLow, color: 'rgba(16, 185, 129, 0.55)', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'SUPPORT' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: swingHigh, color: 'rgba(226, 232, 240, 0.35)', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'RESISTANCE' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: fib618, color: 'rgba(148, 163, 184, 0.35)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'FIB 61.8%' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: fib382, color: 'rgba(148, 163, 184, 0.25)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'FIB 38.2%' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: swingLow, color: 'rgba(226, 232, 240, 0.35)', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'SUPPORT' }));
         }
       }
 
       if (lastExecution && lastExecution.symbol === currentChartSymbol && lastExecution.triad) {
         const ta = lastExecution.triad.technical_agent;
-        tvPriceLines.push(tvCandleSeries.createPriceLine({ price: ta.entry_price, color: '#E2E8F0', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' }));
-        tvPriceLines.push(tvCandleSeries.createPriceLine({ price: ta.stop_loss_price, color: '#F43F5E', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'STEALTH SL' }));
+        tvPriceLines.push(tvCandleSeries.createPriceLine({ price: ta.entry_price, color: '#FFFFFF', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' }));
+        tvPriceLines.push(tvCandleSeries.createPriceLine({ price: ta.stop_loss_price, color: '#94A3B8', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'STEALTH SL' }));
         if (lastExecution.verdict && lastExecution.verdict.tp1_auto_bank_price > 0) {
-          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: lastExecution.verdict.tp1_auto_bank_price, color: '#10B981', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '1.5R BANK' }));
+          tvPriceLines.push(tvCandleSeries.createPriceLine({ price: lastExecution.verdict.tp1_auto_bank_price, color: '#E2E8F0', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '1.5R BANK' }));
         }
       }
+
+      updateChartTelemetryBubble(lastChartTech, formatted, lastExecution);
 
       const lastBar = formatted[formatted.length - 1];
       if (lastBar) {
