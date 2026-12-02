@@ -20,9 +20,9 @@ When traders try AI bots instead, they hit an even bigger danger: **AI hallucina
 
 ---
 
-## Why This Architecture Wins (Not "Vibe Trading")
+## How the Architecture Guarantees Safety (No "Vibe Trading")
 
-Judges rightly dismiss projects that bolt an LLM onto a trading script to output unstructured guesses. **Aegis-Kernel** enforces a strict, typed boundary between semantic AI reasoning and deterministic C++ risk enforcement:
+Bolting an LLM directly onto a trading script creates unstructured guesses. **Aegis-Kernel** enforces a strict, typed boundary between semantic AI reasoning and deterministic C++ risk enforcement:
 
 | Layer | Responsibility | Key Architectural Guarantee |
 |:---|:---|:---|
